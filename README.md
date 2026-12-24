@@ -2,7 +2,7 @@
 
 [![LrgPP on Boosty](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/8c3ca38cad249433101996da44c5ddcf8cc463c0/docs/banner.png)](https://boosty.to/lrgpp)
 
-**v1.0.0 · Dirt Town 0.2.0 · Format 2** — [Русский](#русский) · [Release ZIP](https://github.com/druidqwerty/DirtTownG350d/releases/latest)
+**v1.0.1 · Dirt Town 0.2.0 · Format 2** — [Русский](#русский) · [Release ZIP](https://github.com/druidqwerty/DirtTownG350d/releases/latest)
 
 ![G 350 d — model render](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/main/preview/front.png)
 

@@ -53,6 +53,10 @@ class Model:
         data = np.empty((len(pos), 7), dtype='<f4')
         data[:, :3] = pos
         data[:, 3:6] = normals
+        # SIMD/FMA paths can leave different signed zeroes and ~1e-16 residues.
+        # Canonicalize just the XYZ/normal lanes, never the packed colour word.
+        components = data[:, :6]
+        components[np.abs(components) < 1e-10] = 0.0
         data.view('u1')[:, -4:] = color(c)
         self.draws[self.active, slot].append((data, np.asarray(indices, dtype='<u4')))
 
