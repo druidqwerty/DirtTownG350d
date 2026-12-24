@@ -6,12 +6,12 @@ from check import check, MOD, table
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / 'dist'
-VERSION = '1.0.1'
+VERSION = '1.0.2'
 
 
 def package():
     check()
-    assert table('mod.toml')['version'] == 3
+    assert table('mod.toml')['version'] == 4
     DIST.mkdir(exist_ok=True)
     target = DIST / f'DirtTownG350d-v{VERSION}.zip'
     names = [MOD / n for n in ('mod.toml', 'g350d.toml', 'g350d.mesh', 'road.toml')]

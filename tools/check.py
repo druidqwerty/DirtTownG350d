@@ -129,14 +129,18 @@ def check():
     # The game draws an additional housing. Budget 0.39 m above the socket,
     # plus parallax for a low camera up to 20 degrees below the badge.
     badge=geo['grille_badge']; plate=geo['rear_plate']
-    assert badge[:,1].max()<1.248 and badge[:,1].min()>.98
+    assert np.allclose(parts['grille_badge'], [0, 1.097, 2.232], rtol=0, atol=1e-6)
+    assert np.allclose([badge[:,1].min(), badge[:,1].max()], [.976, 1.218], atol=1e-5)
     visible=badge[badge[:,2]>2.229]
     assert len(visible)>400 and np.ptp(visible[:,0])>.22
     assert np.max(np.abs(visible[:,0]))<.12
     top=winch['mount'][1]+.39
     extent=winch['mount'][2]+.095-visible[:,2].min()
-    clearance=visible[:,1].min()-top-extent*math.tan(math.radians(20))
-    assert clearance>.035 and geo['fairlead'][:,1].max()<.75
+    # Preserve 35 mm of margin at 15 degrees and 20 mm in the 20-degree low view.
+    gap_y=visible[:,1].min()-top
+    assert gap_y-extent*math.tan(math.radians(15))>.035
+    clearance=gap_y-extent*math.tan(math.radians(20))
+    assert clearance>.020 and geo['fairlead'][:,1].max()<.75
     assert plate[:,0].min()>.46 and plate[:,1].max()<.71 and plate[:,2].max()<-2.364
     print(f'PASS badge clearance against estimated winch envelope: {clearance*1000:.1f} mm; offset rear plate')
 

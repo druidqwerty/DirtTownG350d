@@ -2,7 +2,7 @@ format = 2
 id = "dq_g350d_sw45"
 name = "G 350 d Station Wagon 4.5"
 author = "druidqwerty"
-version = 3
+version = 4
 
 [[item]]
 id = "dq_station_wagon45"
