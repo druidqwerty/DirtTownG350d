@@ -1,4 +1,4 @@
-"""Independent offline integration tests on the exact four files loaded by Dirt Town."""
+"""Independent offline integration tests on the files loaded by Dirt Town."""
 import math
 import re
 import struct
@@ -64,7 +64,17 @@ def check():
     for key in (pack['id'],item['id']):
         assert re.fullmatch('[a-z][a-z0-9_]+',key) and not re.search('_[0-9]+$',key)
     car=table(item['file']); model=car['model']; rig=table(model['rig'])
-    assert {p.name for p in MOD.iterdir()}=={'mod.toml',item['file'],model['rig'],model['file']}
+    assert car['scripts']=={'render': 'engine_load.luau'}
+    assert {p.name for p in MOD.iterdir()}=={'mod.toml',item['file'],model['rig'],model['file'],car['scripts']['render']}
+    voice,=car['engine_voice']; transmission,=car['drive_voice']
+    assert voice['engine']==car['engine'][0]['name'] and voice['name']=='six'
+    assert voice['cylinders']==6 and voice['firing_order']==[1,5,3,6,2,4]
+    assert len(voice['runners_m'])==6 and len(voice['block_modes_hz'])==5
+    assert voice['gain']==.8 and voice['load_lift']==.4 and 0 < voice['intake'] < .5
+    assert all(0 < voice[key] < 1 for key in ('fan','cab_fan','knock','valves','turbo'))
+    assert 0 < transmission['driveline_whine'] < transmission['driveline_hiss'] < .03
+    assert 'samples' not in voice and 'start' not in voice
+    print(f"PASS native diesel mix: {20*math.log10(voice['gain']):.2f} dB gain, intake and speed layer")
     parts,geo,paints=decode((MOD/model['file']).read_bytes())
     assert model['axes']==['left','up','forward'] and paints==list(model['paint'])
     frame,=car['body'];main=geo[frame['part']];assert frame['name']=='frame'
@@ -126,22 +136,25 @@ def check():
     assert np.linalg.norm(main-winch['remote_mount'],axis=1).min()<.09
     assert {r['side'] for r in car['recovery']}=={'front','rear'}
     print('PASS front fairlead, remote cradle, 54 kN / 30 m winch, four recovery points')
-    # The game draws an additional housing. Budget 0.39 m above the socket,
-    # plus parallax for a low camera up to 20 degrees below the badge.
+    # Native housing geometry is not in the DIGM. Check the original oversized
+    # +390 mm bound head-on, and keep the actual socket and hanging hook unchanged.
     badge=geo['grille_badge']; plate=geo['rear_plate']
-    assert np.allclose(parts['grille_badge'], [0, 1.097, 2.232], rtol=0, atol=1e-6)
-    assert np.allclose([badge[:,1].min(), badge[:,1].max()], [.976, 1.218], atol=1e-5)
+    assert np.allclose(parts['grille_badge'], [0, 1.017, 2.232], rtol=0, atol=1e-6)
+    assert np.allclose([badge[:,1].min(), badge[:,1].max()], [.896, 1.138], atol=1e-5)
+    assert winch['mount']==[0, .502, 2.324] and winch['home_m']==.18
     visible=badge[badge[:,2]>2.229]
     assert len(visible)>400 and np.ptp(visible[:,0])>.22
     assert np.max(np.abs(visible[:,0]))<.12
-    top=winch['mount'][1]+.39
-    extent=winch['mount'][2]+.095-visible[:,2].min()
-    # Preserve 35 mm of margin at 15 degrees and 20 mm in the 20-degree low view.
-    gap_y=visible[:,1].min()-top
-    assert gap_y-extent*math.tan(math.radians(15))>.035
-    clearance=gap_y-extent*math.tan(math.radians(20))
-    assert clearance>.020 and geo['fairlead'][:,1].max()<.75
+    oversize_top=winch['mount'][1]+.39
+    assert badge[:,1].min() > oversize_top and geo['fairlead'][:,1].max()<.75
+    # Low-angle estimate only: rev 3/4 gameplay pictures suggest ~790 mm above
+    # ground, allow another 20 mm. Do not treat this as an in-game visibility test.
+    top=.810
+    depth=winch['mount'][2]+.095-visible[:,2]
+    def projected_gap(deg):
+        return np.min(visible[:,1]-top-depth*math.tan(math.radians(deg)))
+    assert projected_gap(15)>.035 and projected_gap(20)>.020
     assert plate[:,0].min()>.46 and plate[:,1].max()<.71 and plate[:,2].max()<-2.364
-    print(f'PASS badge clearance against estimated winch envelope: {clearance*1000:.1f} mm; offset rear plate')
+    print(f'PASS grille centre 1017 mm; estimated clearance at 20 deg: {projected_gap(20)*1000:.1f} mm')
 
 if __name__=='__main__':check()

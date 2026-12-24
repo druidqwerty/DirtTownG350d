@@ -270,7 +270,7 @@ def front():
         b('697277',(0,h+.007,2.195),(1.005,.004,.006))
     # A raised solid boss keeps the star proud of the grille, even at grazing angles.
     # The stock winch is drawn separately by Dirt Town, not stored in the DIGM.
-    badge_y = 1.097  # 20 mm below revision 3; keep the bezel and star together.
+    badge_y = 1.017  # 80 mm below revision 4; keep the bezel and star together.
     m.part('grille_badge',(0,badge_y,2.232))
     cyl(ink,(0,badge_y,2.205),Z,.121,.047,48,.006)
     star((0,badge_y,2.238),Z,.108)
