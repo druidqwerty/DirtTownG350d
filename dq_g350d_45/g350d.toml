@@ -1,0 +1,266 @@
+name = "Mercedes-Benz G 350 d Station Wagon 4.5"
+
+[model]
+file = "g350d.mesh"
+rig = "road.toml"
+axes = ["left", "up", "forward"]
+inside = ["driver_seat"]
+see = true
+
+[model.paint]
+bodywork = [0.345, 0.390, 0.261]
+
+[[body]]
+name = "frame"
+part = "body"
+mass = 3300
+center_of_mass = [0.0, 0.735, 0.045]
+inertia_box = [0.95, 0.795, 2.20]
+damping = { linear = 0.025, angular = 0.24 }
+solver = { velocity_steps = 24, position_steps = 8 }
+friction = 0.54
+shape = [
+  { box = [0.545, 0.127, 1.99], at = [0, 0.438, 0] },
+  { box = [0.868, 0.36, 0.84], at = [0, 0.88, 0.0] },
+  { box = [0.863, 0.152, 0.665], at = [0, 1.095, 1.45] },
+  { box = [0.85, 0.152, 0.711], at = [0, 1.095, -1.55] },
+  { box = [0.846, 0.38, 1.409], at = [0, 1.633, -0.836] },
+  { box = [0.864, 0.233, 0.15], at = [0, 0.722, 2.042] },
+  { box = [0.333, 0.121, 0.098], at = [0, 0.520, 2.169] },
+  { box = [0.905, 0.136, 0.145], at = [0, 0.633, -2.21] },
+  { box = [0.337, 0.333, 0.13], at = [0, 1.311, -2.414] },
+  { box = [0.79, 0.048, 1.35], at = [0, 2.138, -0.79] },
+  { box = [0.358, 0.135, 0.355], at = [0, 2.323, -1.20] }
+]
+
+[wheels]
+radius = 0.433
+width = 0.285
+rim_radius = 0.224
+mass = 48
+suspension_min = 0.128
+suspension_max = 0.285
+suspension_freq = 1.88
+suspension_damping = 0.76
+tyre_freq = 6.0
+tyre_damping = 0.84
+friction = 1.28
+longitudinal_friction = 1.12
+lateral_friction = 0.88
+rolling_resistance = 0.017
+wear = 2
+tyre_pressure = 230
+compact_depth = 0.085
+shear_gain = 3.2
+color = [0.115, 0.12, 0.125]
+
+[[axle]]
+name = "front"
+body = "frame"
+mount = "strut"
+track = 1.61
+y = 0.645
+z = 1.425
+
+[[axle]]
+name = "rear"
+body = "frame"
+mount = "strut"
+track = 1.61
+y = 0.645
+z = -1.425
+
+[[seat]]
+name = "driver"
+part = "driver_seat"
+body = "frame"
+eye = [0.434, 1.656, 0.187]
+fov_deg = 78
+spring = { hz = 3.5, damping = 0.79, travel = 0.023 }
+chase_set = "drive"
+chase_focus = { body = "frame", at = [0, 1.1, -0.18] }
+chase_distance_scale = 1.10
+
+[[driver]]
+seat = "driver"
+clip = "Drive_Truck"
+on = "driver_seat"
+hands = [{part = "steering", mark = "grip_l"}, {part = "steering", mark = "grip_r"}]
+feet = [{part = "pedal_l", mark = "pad"}, {part = "pedal_r", mark = "pad"}]
+
+[driver.rim]
+wheel_ratio = 5.3
+
+[[passenger_seat]]
+body = "frame"
+at = [-0.434, 0.875, 0.103]
+
+[[passenger_seat]]
+body = "frame"
+at = [0.434, 0.875, -0.792]
+
+[[passenger_seat]]
+body = "frame"
+at = [-0.434, 0.875, -0.792]
+
+[[control]]
+name = "accelerator"
+label = "Drive"
+kind = "axis"
+ends = ["reverse", "forward"]
+key = "W / S"
+pad = "RT / LT"
+stick = ["pedals x / pedals y", "-left y"]
+
+[[control]]
+name = "steer"
+label = "Steer"
+kind = "axis"
+ends = ["right", "left"]
+key = "A / D"
+pad = "-LS x"
+stick = ["-wheel x", "-left x"]
+
+[[control]]
+name = "stop"
+label = "Brake"
+kind = "hold"
+key = "Space"
+pad = "A"
+
+[[control]]
+name = "handbrake"
+label = "Parking brake"
+kind = "toggle"
+key = "P"
+pad = "d-pad left"
+
+[[control]]
+name = "couple"
+label = "HQ / trailer"
+kind = "press"
+key = "T"
+pad = "B"
+
+[[control]]
+name = "reel"
+label = "Front winch"
+kind = "axis"
+ends = ["pay out", "reel in"]
+key = "R / F"
+pad = "RS click + -RS y"
+stick = ["right hat up / right hat down", "wheel hat up / wheel hat down"]
+
+[[engine]]
+name = "diesel"
+seat = "driver"
+start_s = 1.25
+idle_rpm = 680
+rated_rpm = 3800
+
+[[engine_voice]]
+name = "six"
+engine = "diesel"
+cylinders = 6
+strokes = 4
+ignition = "compression"
+firing_order = [1, 5, 3, 6, 2, 4]
+
+[[road_drive]]
+name = "drive"
+engine = "diesel"
+axles = ["front", "rear"]
+throttle = "accelerator.value"
+steer = "steer.value"
+brake = "stop.value"
+park = "handbrake.value"
+four_wheel_drive = true
+limited_slip = 4.25
+steer_max_deg = 33
+steer_rate = 1.35
+engine_torque = 600
+torque_curve = [0.72, 1.0, 0.77]
+torque_peak_at = 0.39
+engine_inertia = 1.18
+gear_ratios = [5.50, 3.33, 2.32, 1.66, 1.21, 1.00, 0.87, 0.72, 0.60]
+reverse_ratios = [-4.93]
+differential_ratio = 5.29
+brake_torque = 4800
+max_speed = 34.7
+
+# Physical pin under the door-mounted spare. Not a recovery rope socket.
+[[hitch]]
+name = "pin"
+body = "frame"
+at = [0.0, 0.595, -2.575]
+ask_reach = 4.0
+keep_reach = 8.0
+couple = "couple.value"
+brake = "drive.brake"
+unseated = "brake"
+takes = ["forward_station", "trailer", "bale_trailer"]
+
+# Dirt Town owns the movable winch, hook, remote and cable.
+[winch]
+mount = [0.0, 0.502, 2.324]
+remote_mount = [0.891, 1.118, 1.245]
+lever = "reel.value"
+rated = 54000
+rate = 0.34
+free_rate = 1.85
+max_length = 30.0
+rope_radius = 0.0065
+rope_kg_m = 0.64
+rope_kn = 2850
+home_m = 0.18
+
+[[recovery]]
+body = "frame"
+side = "front"
+at = [0.435, 0.552, 2.256]
+through = [1, 0, 0]
+
+[[recovery]]
+body = "frame"
+side = "front"
+at = [-0.435, 0.552, 2.256]
+through = [1, 0, 0]
+
+[[recovery]]
+body = "frame"
+side = "rear"
+at = [0.48, 0.542, -2.378]
+through = [1, 0, 0]
+
+[[recovery]]
+body = "frame"
+side = "rear"
+at = [-0.48, 0.542, -2.378]
+through = [1, 0, 0]
+
+[[lamp]]
+part = "body"
+at = [0.683, 1.029, 2.164]
+aim = [0.0, -0.085, 1.0]
+
+[[lamp]]
+part = "body"
+at = [-0.683, 1.029, 2.164]
+aim = [0.0, -0.085, 1.0]
+
+[[lamp]]
+part = "body"
+kind = "tail"
+at = [0.755, 0.858, -2.317]
+aim = [0, 0, -1]
+
+[[lamp]]
+part = "body"
+kind = "tail"
+at = [-0.755, 0.858, -2.317]
+aim = [0, 0, -1]
+
+[exhaust]
+part = "body"
+at = [-0.655, 0.388, -2.349]
+aim = [0.0, -0.35, -1.0]

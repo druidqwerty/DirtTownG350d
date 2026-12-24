@@ -1,0 +1,39 @@
+name: Verify vehicle and attest release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10.6'
+      - name: Rebuild the DIGM and compare to the tested mesh
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install numpy==1.26.2
+          python -W error tools/build.py
+          git diff --exit-code -- dq_g350d_45
+          python -W error tools/package_mod.py
+      - name: Attest mesh and package
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dq_g350d_45/g350d.mesh
+            dist/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DirtTownG350d
+          path: dist/
+          if-no-files-found: error

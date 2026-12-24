@@ -1,0 +1,16 @@
+# Dirt Town enumerates the right wheel of each axle first.
+[[road_wheel]]
+part = "fr"
+wheel = 0
+
+[[road_wheel]]
+part = "fl"
+wheel = 1
+
+[[road_wheel]]
+part = "rr"
+wheel = 2
+
+[[road_wheel]]
+part = "rl"
+wheel = 3

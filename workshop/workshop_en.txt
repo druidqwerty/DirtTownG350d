@@ -1,0 +1,25 @@
+title=Mercedes-Benz G 350 d Station Wagon 4.5 | HQ Hitch & Front Winch
+visibility=public
+description=[url=https://boosty.to/lrgpp][img]https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/8c3ca38cad249433101996da44c5ddcf8cc463c0/docs/banner.png[/img][/url]
+description=Free and open source. The code is written by an AI; the direction, the testing and the time are mine. If the mod made your game better: [url=https://boosty.to/lrgpp]support on Boosty[/url].
+description=
+description=[h1]Bring the HQ to the job[/h1]
+description=Move the original Forward Station to a new worksite with a compact four-seat 4×4. Park the trailer and use the game's normal vehicle dispatch menu. The HQ is a separate stock trailer.
+description=
+description=[list]
+description=[*]Rear hitch for the HQ, standard trailer and bale trailer.
+description=[*]30 m front winch rated at 54 kN, removable remote on the left front wing and four recovery eyes.
+description=[*]Six-cylinder diesel, nine forward gears, repaintable body, roof rack, two spares and snorkel.
+description=[/list]
+description=[h2]Controls[/h2]
+description=WASD to drive, Space to brake, P for the parking brake. Reverse up to the drawbar, stop and press [b]T[/b] to couple or release. Check the support leg before driving.
+description=Pick up the hook on foot, attach it to a tree or recovery eye, then use [b]R / F[/b] in the driver's seat. With the remote on foot, use the trailer jack control away from the support leg.
+description=
+description=[h2]Install · v1.0.0[/h2]
+description=Subscribe and enable G 350 d Station Wagon 4.5 in Mods. Find it at the station. Dirt Town 0.2.0, format 2. No loader required. Do not keep a local copy enabled alongside Workshop.
+description=[b]Save-Guard:[/b] Adding the vehicle does not rewrite existing saves. Back up first. Before removing it, stow the line, detach the trailer, return the vehicle and save. Removal while deployed is not verified.
+description=Unofficial fan model. Gallery images are renders; the game adds its own winch and hook. Heavy-load and multiplayer testing is limited.
+description=
+description=[b]My Dirt Town mods:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3862247526]Mod Economy[/url] (optional)
+description=[url=https://github.com/druidqwerty/DirtTownG350d]Source, manual install and release notes[/url]
+description=Copyright © 2026 druidqwerty. MIT.
