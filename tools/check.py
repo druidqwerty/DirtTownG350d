@@ -59,13 +59,68 @@ def decode(buf):
     return pos,{key:np.concatenate(val) for key,val in geo.items()},colors
 
 
+def approach(car, compression=0.0):
+    """Max slope of a plane tangent to the front tyre before a hull corner hits it.
+
+    No rounding credit, tyre deformation, soil yield or dynamic weight transfer.
+    This is a conservative collision comparison, not a gradeability claim.
+    """
+    r=car['wheels']['radius']; front=car['axle'][0]['z']
+    corners=[]
+    for box in car['body'][0]['shape']:
+        _,h,l=box['box']; _,y,z=box['at']
+        angle=math.radians(box.get('rot_deg',[0])[0])
+        for dh in (-h,h):
+            for dl in (-l,l):
+                u=z+math.sin(angle)*dh+math.cos(angle)*dl-front
+                v=y+math.cos(angle)*dh-math.sin(angle)*dl-compression
+                if u>0: corners.append((u,v))
+    def clear(a):
+        # Minimum distance from any front hull point to a line through the contact patch.
+        return min((v-r)*math.cos(a)-u*math.sin(a)+r for u,v in corners)>0
+    low, high=0.,math.pi/2
+    for _ in range(50):
+        mid=(low+high)*.5
+        if clear(mid): low=mid
+        else: high=mid
+    return math.degrees(low)
+
+
 def check():
-    pack=table('mod.toml'); item,=pack['item']; assert pack['format']==2
-    for key in (pack['id'],item['id']):
-        assert re.fullmatch('[a-z][a-z0-9_]+',key) and not re.search('_[0-9]+$',key)
-    car=table(item['file']); model=car['model']; rig=table(model['rig'])
-    assert car['scripts']=={'render': 'engine_load.luau'}
-    assert {p.name for p in MOD.iterdir()}=={'mod.toml',item['file'],model['rig'],model['file'],car['scripts']['render']}
+    from fleet import FLEET, TEMPLATE, manifest, payload
+    pack=table('mod.toml'); assert pack==manifest() and pack['format']==2
+    assert {p.name for p in MOD.iterdir()}==set(payload())
+    assert len(pack['item'])==len({item['id'] for item in pack['item']})==4
+    assert pack['item'][0]['id']=='dq_station_wagon45' and pack['id']=='dq_g350d_sw45'
+    old=tomllib.loads(TEMPLATE.read_text('utf8'))
+    baseline=approach(old)
+    assert 28.5<baseline<28.7
+    for item,spec in zip(pack['item'],FLEET):
+        print('Checking',item['id'])
+        for key in (pack['id'],item['id']):
+            assert re.fullmatch('[a-z][a-z0-9_]+',key) and not re.search('_[0-9]+$',key)
+        car=table(item['file'])
+        verify_vehicle(car,spec)
+        for component in ('engine','engine_voice','drive_voice','control','driver'):
+            assert car[component]==old[component]
+        angle=approach(car); compressed=approach(car,.075)
+        assert angle>baseline+10 and compressed>approach(old,.075)+10
+        w=car['wheels']; d=car['road_drive'][0]; old_drive=old['road_drive'][0]
+        def crawl(tire,drive):
+            return drive['engine_torque']*drive['differential_ratio']*drive['gear_ratios'][0]/tire['radius']
+        assert crawl(w,d)>crawl(old['wheels'],old_drive)*1.15
+        print(f'PASS geometric approach {baseline:.1f} -> {angle:.1f} deg, with 75 mm compression: {compressed:.1f} deg')
+
+
+def verify_vehicle(car,spec):
+    model=car['model']; rig=table(model['rig'])
+    assert car['scripts']=={'render': 'snowcat.luau' if spec.pods else 'engine_load.luau'}
+    assert model['file']==spec.file+'.mesh' and model['rig']==spec.rig
+    if spec.pods:
+        from crawler import render_script
+        assert (MOD/'snowcat.luau').read_text('utf8')==render_script(spec.centers,(MOD/'engine_load.luau').read_text('utf8'))
+        assert model['frames']==[{'body':'frame'}]
+        assert rig['rigid_axle']==[dict(part='carrier_f',wheels=[0,1],frame=0),dict(part='carrier_r',wheels=[2,3],frame=0)]
     voice,=car['engine_voice']; transmission,=car['drive_voice']
     assert voice['engine']==car['engine'][0]['name'] and voice['name']=='six'
     assert voice['cylinders']==6 and voice['firing_order']==[1,5,3,6,2,4]
@@ -93,24 +148,60 @@ def check():
     for field,kind,key in [('throttle','axis','W / S'),('steer','axis','A / D'),('brake','hold','Space'),('park','toggle','P')]:
         check_input(drive[field],kind,key)
     assert len(drive['gear_ratios'])==9 and drive['four_wheel_drive'] and drive['axles']==[a['name'] for a in car['axle']]
-    w=car['wheels'];assert len(rig['road_wheel'])==4
-    assert abs(car['axle'][0]['z']-car['axle'][1]['z']-2.85)<1e-6
-    assert sorted(row['wheel'] for row in rig['road_wheel'])==[0,1,2,3]
+    w=car['wheels']; count=6 if spec.extension else 4
+    assert len(car['axle'])*2==len(rig['road_wheel'])==count
+    assert [row['part'] for row in rig['road_wheel']]==list(spec.centers)
+    assert abs(car['axle'][0]['z']-car['axle'][-1]['z']-spec.wheelbase)<1e-6
+    assert sorted(row['wheel'] for row in rig['road_wheel'])==list(range(count))
+    bogies=car.get('bogie',[])
+    assert len(car['axle'])-sum(len(b['axles'])-1 for b in bogies)==2
+    if spec.extension:
+        assert len(bogies)==1 and bogies[0]['axles']==drive['axles'][1:]==['middle','rear']
+        # Combined bogie pitch and strut bump must clear the inner fender.
+        extra=spec.extension*.5*math.sin(math.radians(bogies[0]['pitch_max_deg']))
+        assert car['axle'][1]['y']-w['suspension_min']+w['radius']+extra+.01<.969+spec.lift
+    for front,back in zip(car['axle'],car['axle'][1:]):
+        assert front['z']-back['z']>w['radius']*2+.12
+    for box in frame['shape']:
+        assert 0<box['radius']<min(box['box']) and box.get('ground',True)
+    assert np.allclose(parts['driver_seat'],[.434,.875+spec.lift,.103])
+    assert np.isclose(seat['eye'][1],1.656+spec.lift)
+    assert np.allclose(car['exhaust']['at'],[-.655,.388+spec.lift,-2.349-spec.extension])
+    rear=[l for l in car['lamp'] if l.get('kind') in ('tail','backup')]
+    assert [l['kind'] for l in rear]==['tail','tail','backup']
+    assert np.allclose([l['at'][0] for l in rear],[.660,-.660,-.585])
+    for lamp in rear:
+        assert lamp['aim'][2]==-1 and lamp['part']=='body'
+        # The reversing lens has a 40 mm tall prism, with vertices only at
+        # its ends. Require a surface behind the emitter on all four sides.
+        delta=main-lamp['at']
+        prismatic=delta[(abs(delta[:,0])<.018)&(abs(delta[:,1])<.023)&(delta[:,2]>.001)&(delta[:,2]<.006)]
+        assert len(prismatic)>=20 and np.all(prismatic[:,:2].min(0)<-.006)
+        assert np.all(prismatic[:,:2].max(0)>.006), lamp
+    print('PASS BA06 lamp placement: two rear clusters and right reversing lamp')
     for row in rig['road_wheel']:
         idx=row['wheel'];name=row['part']; axle=car['axle'][idx//2]
         assert axle['body']==frame['name']
         assert np.allclose(parts[name],[(1 if idx%2 else -1)*axle['track']/2,w['radius'],axle['z']])
-        relative=geo[name]-parts[name]
-        r=np.linalg.norm(relative[:,1:],axis=1).max()
-        assert abs(r-w['radius'])<.003 and abs(np.ptp(relative[:,0])-w['width'])<.01
-        assert axle['y']-w['suspension_min']+r<.969
+        if spec.pods:
+            assert w['tyre_pressure']==70 and w['width']==.415 and 'flat_length' not in w
+            assert np.allclose(parts['pod_'+name],parts[name])
+            visible=np.vstack([v for k,v in geo.items() if k.startswith('pod_'+name)])
+            assert abs(visible[:,1].min())<.001 and visible[:,1].max()<.77
+            assert abs(np.ptp(visible[:,0])-w['width'])<.002
+            assert np.ptp(visible[:,2])>1.36
+        else:
+            relative=geo[name]-parts[name]
+            r=np.linalg.norm(relative[:,1:],axis=1).max()
+            assert abs(r-w['radius'])<.003 and abs(np.ptp(relative[:,0])-w['width'])<.01
+            assert axle['y']-w['suspension_min']+r<.969+spec.lift
         static=axle['y']-w['suspension_max']+9.81/(2*math.pi*w['suspension_freq'])**2
         assert abs(static-w['radius'])<.01
-    print('PASS 2.85 m wheelbase, 4x4 / 9 gears, wheel radius, arch clearance and controls')
+    print(f'PASS {spec.wheelbase:.3f} m wheelbase, {count} driven hubs, suspension and controls')
     pin,=car['hitch'];assert 'forward_station' in pin['takes'] and pin['body']==frame['name']
     assert pin['brake']==drive['name']+'.brake' and 0<pin['ask_reach']<=pin['keep_reach']
     check_input(pin['couple'],'press','T')
-    x,y,z=pin['at']; assert x==0 and z<0
+    x,y,z=pin['at']; assert x==0 and np.allclose(pin['at'],spec.pin) and y==.595
     assert np.linalg.norm(main-[x,y+.101,z],axis=1).min()<.005
     for box in frame['shape']:
         top=np.add(box['at'],box['box']);bot=np.subtract(box['at'],box['box'])
@@ -138,15 +229,15 @@ def check():
     print('PASS front fairlead, remote cradle, 54 kN / 30 m winch, four recovery points')
     # Native housing geometry is not in the DIGM. Check the original oversized
     # +390 mm bound head-on, and keep the actual socket and hanging hook unchanged.
-    badge=geo['grille_badge']; plate=geo['rear_plate']
-    assert np.allclose(parts['grille_badge'], [0, 1.017, 2.232], rtol=0, atol=1e-6)
+    badge=geo['grille_badge']-[0,spec.lift,0]; plate=geo['rear_plate']-[0,spec.lift,-spec.extension]
+    assert np.allclose(parts['grille_badge'], [0, 1.017+spec.lift, 2.232], rtol=0, atol=1e-6)
     assert np.allclose([badge[:,1].min(), badge[:,1].max()], [.896, 1.138], atol=1e-5)
-    assert winch['mount']==[0, .502, 2.324] and winch['home_m']==.18
+    assert np.allclose(winch['mount'],spec.winch) and winch['home_m']==.18
     visible=badge[badge[:,2]>2.229]
     assert len(visible)>400 and np.ptp(visible[:,0])>.22
     assert np.max(np.abs(visible[:,0]))<.12
-    oversize_top=winch['mount'][1]+.39
-    assert badge[:,1].min() > oversize_top and geo['fairlead'][:,1].max()<.75
+    oversize_top=winch['mount'][1]-spec.lift+.39
+    assert badge[:,1].min()>oversize_top and geo['fairlead'][:,1].max()<.75+spec.lift
     # Low-angle estimate only: rev 3/4 gameplay pictures suggest ~790 mm above
     # ground, allow another 20 mm. Do not treat this as an in-game visibility test.
     top=.810
@@ -154,7 +245,8 @@ def check():
     def projected_gap(deg):
         return np.min(visible[:,1]-top-depth*math.tan(math.radians(deg)))
     assert projected_gap(15)>.035 and projected_gap(20)>.020
-    assert plate[:,0].min()>.46 and plate[:,1].max()<.71 and plate[:,2].max()<-2.364
+    assert plate[:,0].min()>-.53 and plate[:,0].max()<-.16 and plate[:,1].min()>.76
+    assert np.linalg.norm(plate[:,:2]-[.105,1.311],axis=1).min()>.46
     print(f'PASS grille centre 1017 mm; estimated clearance at 20 deg: {projected_gap(20)*1000:.1f} mm')
 
 if __name__=='__main__':check()

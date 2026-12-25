@@ -40,16 +40,18 @@ class Model:
     def __init__(self):
         self.parts = {}
         self.draws = defaultdict(list)
+        # Absolute draw coordinates are authored relative to the active assembly.
+        self.offset = np.zeros(3)
         self.part('body', O, None)
 
     def part(self, name, pivot, parent: str | None='body'):
         assert name not in self.parts and len(name) <= 31
-        self.parts[name] = (parent, np.array(pivot))
+        self.parts[name] = (parent, np.asarray(pivot)+self.offset)
         self.active = name
 
     def add(self, c, xyz, normals, indices):
         slot = 0 if c == PAINT else 5 if c == GLASS else 10
-        pos = np.asarray(xyz) - self.parts[self.active][1]
+        pos = np.asarray(xyz) + self.offset - self.parts[self.active][1]
         data = np.empty((len(pos), 7), dtype='<f4')
         data[:, :3] = pos
         data[:, 3:6] = normals

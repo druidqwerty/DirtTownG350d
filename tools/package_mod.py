@@ -3,23 +3,23 @@ from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 from check import check, MOD, table
+from fleet import VERSION, REVISION, payload
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / 'dist'
-VERSION = '1.0.3'
 
 
 def package():
     check()
-    assert table('mod.toml')['version'] == 5
+    assert table('mod.toml')['version'] == REVISION
     DIST.mkdir(exist_ok=True)
     target = DIST / f'DirtTownG350d-v{VERSION}.zip'
-    names = [MOD / n for n in ('mod.toml', 'g350d.toml', 'g350d.mesh', 'road.toml', 'engine_load.luau')]
+    names = [MOD / n for n in payload()]
     names += [ROOT / 'README.md', ROOT / 'LICENSE']
     contents = {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in names}
     with ZipFile(target, 'w') as archive:
         for name, data in contents.items():
-            info = ZipInfo(name, (2026, 12, 24, 0, 0, 0))
+            info = ZipInfo(name, (2026, 12, 25, 0, 0, 0))
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             archive.writestr(info, data, compress_type=ZIP_DEFLATED, compresslevel=9)

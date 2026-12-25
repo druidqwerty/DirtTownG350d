@@ -1,16 +1,10 @@
 """Generate the entire vehicle directly in Dirt Town coordinates. No donor assets."""
-from pathlib import Path
 from math import pi, sin, cos
-import sys
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    from pip._vendor import tomli as tomllib
 import numpy as np
 from geometry import Model, X, Y, Z, O, unit, basis, PAINT, GLASS
+from fleet import DST, FLEET, manifest, vehicle, write_rig, write_table
+import taillights
 
-ROOT = Path(__file__).resolve().parents[1]
-DST = ROOT/'dq_g350d_45'
 m = Model()
 b, cyl, ring, tube, beam = m.box, m.cylinder, m.ring, m.tube, m.beam
 ink='101419'; black='1a2025'; graphite='2a3035'; steel='505b62'; zinc='9fa9ac'; alloy='c5ccca'
@@ -54,30 +48,62 @@ def wheel(p,axis,spare=False):
         b(black,p+w*.155,(.055,.027,.055),.006)
 
 
-def running_gear():
+def running_gear(spec):
+    m.offset=Y*spec.lift
+    ext=spec.extension
     for s in (-1,1):
-        b(ink,(s*.465,.464,0),(.111,.159,4.24),.013)
-        b(graphite,(s*.869,.482,-.034),(.182,.069,1.75),.017)
+        b(ink,(s*.465,.473,-.22-ext/2),(.111,.151,3.78+ext),.013)
+        b(graphite,(s*.869,.5,-.014),(.182,.064,1.615),.017)
         for i in range(3):
-            b(steel,(s*(.86+.038*i),.517,-.034),(.012,.008,1.71))
-    b('313b3c',(0,.355,0),(1.12,.123,1.84),.025)
-    beam(steel,(0,.346,1.47),(0,.578,2.17),.835,.035,r=.013)
+            b(steel,(s*(.86+.038*i),.533,-.014),(.012,.008,1.58))
+    b('313b3c',(0,.41,-.16-ext/2),(1.07,.112,2.42+ext),.025)
+    # The shield slopes upward; there is no horizontal front ledge under the winch.
+    beam(steel,(0,.358,1.3),(0,.549,2.17),.937,.037,r=.015)
     for i in range(7):
-        beam(ink,((i-3)*.096,.413,1.73),((i-3)*.096,.486,1.95),.035,.016)
-    cyl(steel,(-.655,.388,-2.04),Z,.048,.618)
-    cyl(ink,(-.655,.388,-2.35),Z,.041,.004)
-    for name,z in [('f',1.425),('r',-1.425)]:
+        beam(ink,((i-3)*.115,.385,1.542),((i-3)*.115,.488,2.012),.034,.017)
+    cyl(steel,(-.655,.388,-2.04-ext),Z,.048,.618)
+    cyl(ink,(-.655,.388,-2.35-ext),Z,.041,.004)
+    m.offset=O
+    if spec.pods:
+        import crawler
+        crawler.add_pods(m,spec.centers)
         m.active='body'
-        cyl(ink,(0,.433,z),X,.066,1.49,14)
-        cyl(graphite,(0,.433,z),Z,.152,.21,16,.045)
-        cyl(ink,(0,.433,z/2),Z,.042,abs(z),12)
+        # The taller arches reveal the inboard suspension towers. Terminate the
+        # control links inside the steering sweep, not inside the moving belt.
+        for _,z in spec.axles:
+            for s in (-1,1):
+                pivot=np.array([s*.714,.535,z])
+                beam(graphite,(s*.469,.706,z),pivot,.091,.064,side=Z,r=.01)
+                for k in (-1,1):
+                    beam(steel,(s*.485,.652,z+k*.354),pivot,.041,.056,side=Y,r=.009)
+                cyl(graphite,(s*.71,.781,z),Y,.056,.498,14)
+                cyl(steel,(s*.71,.659,z),Y,.043,.244,14)
+                for i in range(7):ring('b77732',(s*.71,.693+i*.044,z),Y,.076,.012,14,5)
+                b(ink,(s*.704,1.045,z),(.22,.109,.325),.024)
+                cyl(steel,pivot,X,.076,.157,16,.009)
+        return
+    r=spec.radius
+    for name,z in spec.axles:
+        shaft_start=-1.425 if name=='rear' and ext else 0
+        cyl(ink,(0,r,z),X,.068,spec.track-.10,14)
+        cyl(graphite,(0,r,z),Z,.15,.225,16,.042)
+        cyl(ink,(0,r,(z+shaft_start)/2),Z,.042,abs(z-shaft_start),12)
         for side,s in [('r',-1),('l',1)]:
-            m.active='body'  # Do not parent the opposite spring to a rotating hub.
-            cyl(graphite,(s*.575,.596,z),Y,.061,.325,12)
-            for i in range(6):ring(ink,(s*.575,.51+i*.043,z),Y,.072,.011,10,4)
-            pivot=(s*.805,.433,z)
-            m.part(name+side,pivot,None); wheel(pivot,X*s)
-    m.active='body'
+            h=.724+spec.lift-r
+            x=s*(spec.track/2-spec.width/2-.084)
+            cyl(steel,(x,r+h/2,z),Y,.043,h,12)
+            for i in range(7):
+                ring('ac5924' if spec.lift>.10 else ink,(x,r+.065+i*(h-.08)/6,z),Y,.068,.012,12,5)
+            pivot=spec.centers[name[0]+side]
+            m.part(name[0]+side,pivot,None)
+            wheel(pivot,X*s)
+            # Non-uniform tyre section: scale locally about the hub and use inverse
+            # transpose on normals, leaving body-mounted spares at stock dimensions.
+            scale=np.array([spec.width/.293,r/.433,r/.433])
+            for vertices,_ in m.draws[m.active,10]:
+                vertices[:,:3]*=scale
+                vertices[:,3:6]=unit(vertices[:,3:6]/scale)
+            m.active='body'
 
 
 def interior():
@@ -128,46 +154,66 @@ def interior():
     m.active='body'
 
 
-def arch(s,z):
+def arch(s,z,spec):
     # Steep-sided, flat-crowned polyurethane flare, open underneath for the tyre.
     inner=[(-.538,.512),(-.491,.791),(-.454,.886),(-.391,.947),(-.288,.969),
            (.288,.969),(.391,.947),(.454,.886),(.491,.791),(.538,.512)]
-    outer=[(a*1.111,h+.061*(h-.512)/.457) for a,h in inner]
+    stretch=1.065 if spec.lift>.2 else 1.0
+    inner=[(a*stretch,h) for a,h in inner]
+    outer=[(a*1.10,h+.061*(h-.512)/.457) for a,h in inner]
     def row(profile,x):return [np.array([x*s,h,z+a]) for a,h in profile]
-    lip=row(inner,.976); crown=row(outer,.956); wall=row(outer,.85); well=row(inner,.576)
+    lip=row(inner,.985+spec.widen); crown=row(outer,.97+spec.widen)
+    inset=.448 if z>0 else .588
+    wall=row(outer,.85); well=row(inner,inset)
     for i in range(len(inner)-1):
         a,h=outer[i]; a1,h1=outer[i+1]; normal=Y*(a1-a)-Z*(h1-h)
         for a,bottom,c,up in [(well,lip,ink,-normal),(lip,crown,graphite,s*X),(crown,wall,black,normal)]:
             m.face(c,[a[i],a[i+1],bottom[i+1],bottom[i]],up)
         m.face(PAINT,[wall[i],wall[i+1],(.85*s,1.264,wall[i+1][2]),(.85*s,1.264,wall[i][2])],s*X)
-        m.face(ink,[well[i],well[i+1],(.576*s,.464,z)],s*X)
+        m.face(ink,[well[i],well[i+1],(inset*s,.464,z)],s*X)
     tube('31383b',crown,.009,7)
     tube(ink,lip,.012,7)
-    b(ink,(s*.815,.376,z-.533),(.285,.288,.019))
+    if not spec.pods and not (spec.extension and z==-1.425):
+        b(ink,(s*spec.track/2,.376,z-.554*stretch),(spec.width,.288,.019))
+    if spec.widen>.04:
+        for vertex in crown[1:-1]:
+            cyl(steel,vertex+s*.012*X,X,.009,.028,8)
 
 
-def shell():
-    # The central tunnel is deliberately lower than the seat and the rear window glass.
-    b(black,(0,.55,-.072),(1.158,.255,4.201),.024)
-    b(PAINT,(0,.805,-1.71),(1.162,.41,1.067),.023)
-    b(PAINT,(0,1.134,-1.71),(1.698,.259,1.067),.018)
-    b(black,(0,.848,1.475),(1.152,.551,1.204),.036)
+def shell(spec):
+    ext=spec.extension
+    b(black,(0,.55,-.665-ext/2),(1.158,.255,3.013+ext),.024)
+    b(black,(0,.55,1.42),(.878,.255,1.214),.024)
+    b(PAINT,(0,.805,-1.71-ext/2),(1.162,.41,1.067+ext),.023)
+    b(PAINT,(0,1.134,-1.71-ext/2),(1.698,.259,1.067+ext),.018)
+    b(black,(0,.848,1.475),(.876,.551,1.204),.036)
     b(PAINT,(0,1.121,1.464),(1.699,.273,1.245),.023)
-    b(PAINT,(0,1.993,-.826),(1.717,.113,2.838),.045)
-    b(ink,(0,1.967,-.826),(1.758,.026,2.872),.011)
-    b(PAINT,(0,2.037,-.815),(1.595,.044,2.617),.02)
+    b(PAINT,(0,1.993,-.826-ext/2),(1.717,.113,2.838+ext),.045)
+    b(ink,(0,1.967,-.826-ext/2),(1.758,.026,2.872+ext),.011)
+    b(PAINT,(0,2.037,-.815-ext/2),(1.595,.044,2.617+ext),.02)
     b(PAINT,(0,1.249,.801),(1.707,.124,.277),.025)
     for s in (-1,1):
-        for z in (-1.425,1.425):arch(s,z)
-        b(PAINT,(s*.823,.886,0),(.101,.755,1.668),.013)
-        b(PAINT,(s*.825,.908,-2.142),(.088,.712,.255),.016)
-        b(PAINT,(s*.821,.937,2.047),(.076,.637,.096),.012)
-        b(PAINT,(s*.836,1.241,-.083),(.074,.085,4.322),.009)
-        b(PAINT,(s*.819,1.934,-.832),(.079,.075,2.794),.012)
-        # Closed cargo quarter with a recessed blank as on the exhibition truck.
-        b(PAINT,(s*.823,1.592,-1.667),(.086,.687,1.167),.028)
-        b(khaki,(s*.862,1.613,-1.651),(.019,.546,.966),.008)
-        b(PAINT,(s*.867,1.613,-1.651),(.019,.515,.935),.008)
+        for _,z in spec.axles:arch(s,z,spec)
+        b(PAINT,(s*.823,.886,.035),(.101,.755,1.772),.013)
+        b(PAINT,(s*.825,.908,-2.142-ext),(.088,.712,.255),.016)
+        b(PAINT,(s*.821,1.003,2.068),(.076,.513,.06),.012)
+        b(PAINT,(s*.836,1.241,-.083-ext/2),(.074,.085,4.322+ext),.009)
+        b(PAINT,(s*.819,1.934,-.832-ext/2),(.079,.075,2.794+ext),.012)
+        # Two separate equipment bays behind the second row on the long wheelbase.
+        b(PAINT,(s*.823,1.592,-1.667-ext/2),(.086,.687,1.167+ext),.028)
+        for bay in ([0,ext] if ext else [0]):
+            b(black,(s*.862,1.613,-1.651-bay),(.019,.546,.966),.008)
+            b(PAINT,(s*.867,1.613,-1.651-bay),(.019,.515,.935),.008)
+            if ext:
+                for j in (-1,1):
+                    b(graphite,(s*.885,1.847,-1.65+.32*j-bay),(.03,.025,.091),.008)
+                    b(black,(s*.885,1.418,-1.65+.32*j-bay),(.026,.056,.071),.009)
+                    b(zinc,(s*.903,1.417,-1.65+.32*j-bay),(.014,.012,.044))
+                for j in range(4):
+                    b(graphite,(s*.879,1.703-j*.038,-1.65-bay),(.02,.017,.399),.006)
+        if ext:
+            b(PAINT,(s*.814,.802,-1.425-ext/2),(.081,.49,.119),.012)
+            b(black,(s*.878,1.613,-2.241),(.025,.65,.019),.006)
         b(PAINT,(s*.826,1.6,-.157),(.079,.681,.092),.008)
         b(PAINT,(s*.826,1.597,-1.064),(.084,.661,.094),.01)
         beam(PAINT,(s*.824,1.255,.828),(s*.824,1.953,.532),.093,.095,r=.018)
@@ -194,8 +240,8 @@ def shell():
             tube(graphite,[(s*.878,1.145,z-.073),(s*.917,1.149,z-.064),
                            (s*.917,1.149,z+.064),(s*.878,1.145,z+.073)],.012,8)
             cyl(zinc,(s*.913,1.143,z+.051),X,.008,.016,8)
-        b(black,(s*.877,1.088,-.075),(.034,.053,4.299),.009)
-        b(steel,(s*.896,1.083,-.081),(.006,.008,4.264))
+        b(black,(s*.877,1.088,-.075-ext/2),(.034,.053,4.299+ext),.009)
+        b(steel,(s*.896,1.083,-.081-ext/2),(.006,.008,4.264+ext))
         b(black,(s*.871,.56,-.002),(.027,.04,1.681))
         b(amber,(s*.887,1.178,1.114),(.023,.044,.072),.008)
         # Big black rectangular mirrors with an outboard steel support loop.
@@ -258,7 +304,7 @@ def plate(text,p,front,width):
                     b('dce0d3',p+X*(j*5+k-len(text)*2.5+1)*step*front+Y*(3-i)*step+Z*.012*front,(step*.99,step*.99,.004))
 
 
-def front():
+def front(spec):
     # Deep grille with recessed fins, screen, centre badge and separate light pods.
     b(ink,(0,1.026,2.078),(1.702,.459,.108),.037)
     b(black,(0,1.025,2.114),(1.079,.478,.059),.023)
@@ -286,16 +332,18 @@ def front():
         cyl(black,(x,.864,2.166),Z,.039,.059,14)
         cyl(alloy,(x,.864,2.198),Z,.027,.009,14)
     # Split bumper encloses the native winch. Its centre stays open for the game drum.
-    b(graphite,(0,.627,2.092),(1.872,.282,.213),.032)
+    b(graphite,(0,.627,2.119),(1.872,.282,.163),.032)
     b(ink,(0,.797,2.138),(1.88,.042,.143),.009)
     # Recess under the central grille. Use the actual line exit as the only datum.
-    mount=np.array(tomllib.loads((DST/'g350d.toml').read_text('utf8'))['winch']['mount'])
-    b(black,mount+[0,-.092,-.130],(.716,.047,.222),.012)
+    mount=np.asarray(spec.winch)-m.offset
+    beam(graphite,mount+[0,-.101,-.26],mount+[0,-.062,-.033],.696,.026,r=.009)
+    for s in (-1,1):
+        beam(steel,(s*.555,.473,2.052),(s*.555,.537,2.208),.303,.023,r=.009)
     b(ink,(0,.695,2.205),(.544,.173,.039),.013)
     for k in range(4):b(steel,(0,.645+.037*k,2.225),(.49,.009,.009))
     for s in (-1,1):
         b(graphite,(s*.623,.65,2.186),(.662,.30,.136),.027)
-        b(black,(s*.908,.646,2.11),(.136,.326,.278),.023)
+        b(black,(s*.908,.646,2.154),(.136,.318,.190),.023)
         b(ink,(s*.686,.654,2.254),(.303,.199,.023),.009)
         for k in range(5): b(steel,(s*.686,.569+.043*k,2.268),(.282,.01,.009))
         for x in (.379,.487,.865):
@@ -321,36 +369,53 @@ def front():
     b(steel,(.89,1.084,1.245),(.04,.025,.124))
 
 
-def rear():
-    b(PAINT,(0,1.24,-2.21),(1.728,1.413,.129),.027)
-    b(ink,(0,1.246,-2.275),(1.365,1.391,.022),.01)
-    b(PAINT,(0,1.255,-2.29),(1.34,1.334,.031),.013)
-    b('36423a',(0,1.621,-2.305),(1.179,.508,.015),.007)
-    b(khaki,(0,1.621,-2.315),(1.142,.468,.014),.006)
+def rear(spec):
+    # BA06: offset carrier, exposed left hinges, horizontal lights and an actual glass opening.
+    b(PAINT,(0,.945,-2.21),(1.728,.815,.129),.027)
+    b(PAINT,(0,1.893,-2.21),(1.715,.108,.129),.019)
+    b(PAINT,(0,1.055,-2.287),(1.067,.616,.039),.014)
+    b(PAINT,(0,1.887,-2.278),(1.068,.109,.038),.011)
+    for s in (-1,1):
+        b(PAINT,(s*.661,1.60,-2.209),(.389,.548,.128),.018)
+        b(PAINT,(s*.491,1.60,-2.28),(.084,.542,.041),.012)
+        b(ink,(s*.538,1.34,-2.28),(.009,1.196,.019))
+    m.face(GLASS,[(-.459,1.349,-2.293),(.459,1.349,-2.293),(.459,1.847,-2.293),(-.459,1.847,-2.293)],-Z)
+    surround=[]
+    for cx,cy,angle in [(.409,1.791,0),(-.409,1.791,90),(-.409,1.405,180),(.409,1.405,270)]:
+        for i in range(6):
+            a=(angle+i*18)*pi/180
+            surround.append([cx+.055*cos(a),cy+.055*sin(a),-2.301])
+    tube(ink,surround+[surround[0]],.019,8)
+    cyl(black,(0,1.874,-2.303),Z,.021,.064,12)
+    tube(black,[(0,1.874,-2.334),(-.034,1.815,-2.337),(-.191,1.796,-2.337)],.009)
+    tube(ink,[(-.389,1.787,-2.332),(.02,1.794,-2.332)],.011)
     b(black,(0,.61,-2.275),(1.864,.215,.176),.032)
     b(steel,(0,.712,-2.285),(1.82,.03,.175),.009)
     for s in (-1,1):
-        x=s*.755
-        b(ink,(x,.856,-2.292),(.223,.241,.041),.019)
-        for h,col in [(.919,amber),(.852,'c62423'),(.785,'9c1b1f')]:
-            b(col,(x,h,-2.317),(.202,.061,.022),.01)
-            for k in range(5):b(col,(x+.037*(k-2),h,-2.33),(.012,.054,.006))
-        b('e6dcbe',(x+s*.048,.784,-2.336),(.07,.047,.01))
         b(black,(s*.899,.633,-2.264),(.148,.245,.244),.023)
-        ring(steel,(s*.48,.542,-2.378),X,.049,.014,16,6)
-        b(graphite,(s*.48,.55,-2.341),(.103,.083,.094),.018)
-        for y in (.98,1.66):
-            b(black,(s*.666,y,-2.309),(.115,.054,.032),.01)
-    b(black,(.545,1.143,-2.328),(.069,.207,.041),.014)
-    b(ink,(0,1.294,-2.358),(.521,.497,.142),.031)
-    wheel((0,1.311,-2.434),-Z,True)
-    cyl(black,(0,1.311,-2.579),Z,.175,.067,32,.015)
-    star((0,1.311,-2.625),-Z,.089)
-    m.part('rear_plate',(.65,.621,-2.381))
-    plate('G 350 D',(.65,.621,-2.381),-1,.332)
+        ring(steel,(s*.35,.542,-2.378),X,.049,.014,16,6)
+        b(graphite,(s*.35,.55,-2.341),(.103,.083,.094),.018)
+        for y in (.558,.665):cyl(steel,(s*.778,y,-2.364),Z,.013,.013,6)
+    for y in (1.,1.39):
+        b(khaki,(.542,y,-2.308),(.104,.055,.044),.009)
+        cyl(graphite,(.545,y,-2.331),Y,.013,.092,12)
+    b(ink,(-.431,1.188,-2.322),(.162,.062,.041),.014)
+    b(graphite,(-.433,1.189,-2.353),(.129,.021,.027),.009)
+    taillights.add_lights(m)
+    b(ink,(.105,1.294,-2.358),(.521,.497,.142),.031)
+    wheel((.105,1.311,-2.449),-Z,True)
+    cyl(black,(.105,1.311,-2.594),Z,.175,.067,32,.015)
+    star((.105,1.311,-2.64),-Z,.089)
+    m.part('rear_plate',(-.334,.835,-2.319))
+    plate('G 350 D',(-.334,.835,-2.319),-1,.318)
     m.active='body'
-    # Clevis: apex of the two plates is exactly the native hitch.at point.
-    b(black,(0,.544,-2.376),(.193,.126,.371),.014)
+    # Drop hitch: the crossmember follows the body but the eye stays at 595 mm.
+    b(black,(0,.553,-2.358),(.186,.12,.22),.017)
+    b(steel,(0,.568-spec.lift/2,-2.436),(.137,.139+spec.lift,.079),.013)
+    for side in (-1,1):
+        beam(black,(side*.185,.572,-2.355),(side*.061,.547-spec.lift,-2.436),.04,.045,side=Y,r=.008)
+    m.offset=-spec.extension*Z
+    b(black,(0,.544,-2.481),(.165,.103,.14),.011)
     b(steel,(0,.592,-2.469),(.138,.155,.072),.012)
     for j in (-1,1):
         b(graphite,(0,.595+j*.068,-2.545),(.176,.024,.184),.011)
@@ -359,22 +424,40 @@ def rear():
     cyl('d0a050',(0,.698,-2.575),Y,.036,.019,8)
 
 
-def roof():
+def roof(spec):
     # Slatted expedition tray with individual feet, tie-down apertures, and two straps.
+    ext=spec.extension
     for s in (-1,1):
-        for z in (-1.947,-1.201,-.43,.365):
+        for z in np.linspace(-1.947-ext,.365,6 if ext else 4):
             b(graphite,(s*.786,2.066,z),(.085,.112,.104),.014)
             beam(steel,(s*.855,1.973,z),(s*.78,2.116,z),.071,.024,side=Z)
             cyl(zinc,(s*.853,2.004,z),X,.009,.021,8)
-        b(black,(s*.796,2.115,-.784),(.063,.069,2.771),.013)
-        b(graphite,(s*.806,2.176,-.784),(.039,.071,2.776),.01)
-        for j in range(19):
-            b(ink,(s*.826,2.178,-2.077+.143*j),(.009,.032,.086),.004)
-            cyl(steel,(s*.827,2.179,-2.013+.143*j),X,.006,.01,8)
-    for i in range(15):
-        b(graphite,(0,2.124,-2.107+.188*i),(1.599,.046,.119),.008)
-    for z in (.584,-2.15):b(black,(0,2.164,z),(1.635,.089,.049),.013)
+        b(black,(s*.796,2.115,-.784-ext/2),(.063,.069,2.771+ext),.013)
+        b(graphite,(s*.806,2.176,-.784-ext/2),(.039,.071,2.776+ext),.01)
+        for z in np.linspace(-2.077-ext,.497,27 if ext else 19):
+            b(ink,(s*.826,2.178,z),(.009,.032,.086),.004)
+            cyl(steel,(s*.827,2.179,z+.064),X,.006,.01,8)
+    for z in np.linspace(-2.107-ext,.525,21 if ext else 15):
+        b(graphite,(0,2.124,z),(1.599,.046,.119),.008)
+    for z in (.584,-2.15-ext):b(black,(0,2.164,z),(1.635,.089,.049),.013)
     plate('STATION WAGON 4.5',(0,2.16,.615),1,.767)
+    if ext:
+        for s in (-1,1):
+            x=s*.36
+            b('39413b',(x,2.275,-2.516),(.65,.246,1.025),.046)
+            b('272e2e',(x,2.376,-2.516),(.672,.037,1.044),.015)
+            for j in range(5):
+                b(steel,(x,2.407,-2.904+j*.196),(.584,.019,.047),.007)
+            for a in [-.292,.292]:
+                b(ink,(x,2.421,-2.516+a),(.705,.015,.047))
+                b(graphite,(x+.33*s,2.282,-2.516+a),(.026,.274,.047))
+                b('b28c55',(x+.349*s,2.314,-2.516+a),(.015,.068,.065),.006)
+    if spec.lift>.20:
+        # Pair of slim recovery boards with tie-downs mounted along the rack.
+        for s in (-1,1):
+            b('cf6527',(s*.621,2.19,-.866),(.213,.067,1.311),.028)
+            for j in range(17): b('ed8a38',(s*.621,2.229,-1.451+.073*j),(.175,.018,.023),.006)
+            for z in (-1.315,-.424): b(black,(s*.621,2.243,z),(.237,.012,.054))
     wheel((0,2.291,-1.2),Y,True)
     for x in (-.228,.228):
         for z1,y1,z2,y2 in [(-1.71,2.14,-1.526,2.438),(-1.526,2.438,-.874,2.438),(-.874,2.438,-.689,2.14)]:
@@ -383,7 +466,22 @@ def roof():
 
 
 def build():
-    running_gear(); interior(); shell(); front(); rear(); roof()
-    m.save(DST/'g350d.mesh')
+    global m,b,cyl,ring,tube,beam
+    import crawler
+    for spec in FLEET:
+        m=Model()
+        b,cyl,ring,tube,beam=m.box,m.cylinder,m.ring,m.tube,m.beam
+        running_gear(spec)
+        m.offset=Y*spec.lift
+        interior(); shell(spec); front(spec); roof(spec)
+        m.offset=Y*spec.lift-Z*spec.extension
+        rear(spec)
+        m.save(DST/(spec.file+'.mesh'))
+        write_table(spec.file+'.toml',vehicle(spec,taillights.lamp_points()))
+        write_rig(spec)
+        if spec.pods:
+            base=(DST/'engine_load.luau').read_text('utf8')
+            (DST/'snowcat.luau').write_bytes(crawler.render_script(spec.centers,base).encode('utf8'))
+    write_table('mod.toml',manifest())
 
 if __name__=='__main__': build()

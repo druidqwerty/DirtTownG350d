@@ -9,7 +9,14 @@ import bpy, numpy as np, tomllib
 root=Path(__file__).resolve().parents[1]
 folder=root/'dq_g350d_45'
 out=root/'preview'; out.mkdir(exist_ok=True)
-conf=tomllib.loads((folder/'g350d.toml').read_text('utf8'))['model']
+# Read each exported model independently; preview poses never enter game files.
+variant=globals().get('variant')
+if variant is None:
+    import runpy
+    for item in tomllib.loads((folder/'mod.toml').read_text('utf8'))['item']:
+        runpy.run_path(__file__,init_globals={'variant':Path(item['file']).stem})
+    raise SystemExit(0)
+conf=tomllib.loads((folder/(variant+'.toml')).read_text('utf8'))['model']
 blob=(folder/conf['file']).read_bytes()
 magic,version,nn,nd,nv,ni=unpack_from('<4s5I',blob)
 assert magic==b'DIGM' and version==4
@@ -109,15 +116,28 @@ def light(pos,power,size,color):
 light((3,-4,7),720,4.7,(1,.946,.842));light((-4,-1,4.8),570,4.3,(.78,.89,1))
 light((1.1,4.3,5.3),1000,3.0,(.99,.98,.92));light((6,.5,2.65),245,4,(.75,.88,1))
 bpy.ops.object.camera_add();cam=bpy.context.object;scene.camera=cam;cam.data.lens=56
-for name,pos in [('front',(5.57,-8.14,3.22)),('rear',(-7.18,7.25,3.88)),('grille',(0,-4.72,1.02)),('low',(1.45,-4.37,.429))]:
+length=1.18 if variant=='six' else 0
+rise={'g350d':.08,'tracks':.235,'lift':.25,'six':.17}[variant]
+views=[('front',(5.95,-8.4,3.17)),('rear',(-6.8,7.9,3.35))]
+if variant=='g350d':
+    views += [('grille',(0,-4.72,1.02)),('low',(1.45,-4.37,.429)),('lamps',(0,6.28,1.18))]
+else:
+    views.append(('side',(10.7,.1,2.56)))
+for name,pos in views:
+    cam.data.lens=56
     cam.location=pos
     if name in ('grille','low'):
         cam.data.lens=48
-        aim(cam,(0,-2.205,.91))
+        aim(cam,(0,-2.205,.91+rise))
+    elif name=='lamps':
+        cam.data.lens=59
+        aim(cam,(0,2.3,1.16))
     else:
-        aim(cam,(0,.08,1.074))
-    scene.render.filepath=str(out/(name+'.png'))
-    if name=='front':
+        ctr=Vector((0,.08+length/2,1.074+rise*.66))
+        cam.location=ctr+(Vector(pos)-Vector((0,.08,1.074)))*(1+length*.157+(.045 if variant=='tracks' else 0))
+        aim(cam,ctr)
+    scene.render.filepath=str(out/(('' if variant=='g350d' else variant+'-')+name+'.png'))
+    if name=='front' and variant=='g350d':
         bpy.context.preferences.filepaths.save_version=0
         bpy.ops.wm.save_as_mainfile(filepath=str(out/'StationWagon45.blend'),compress=True)
     bpy.ops.render.render(write_still=True)
