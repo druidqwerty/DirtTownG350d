@@ -4,11 +4,19 @@ name = "G 350 d 6x6 | Expedition"
 [model]
 file = "six.mesh"
 rig = "tandem.toml"
+walk = "six.walk.toml"
+coarse = "six.coarse"
+walk_bodies = ["frame"]
 axes = ["left", "up", "forward"]
-inside = ["driver_seat"]
+inside = ["driver_seat", "cab_needle", "cab_pedal", "cab_dial", "cab_tell", "cab_shifter", "cab_belt", "cab_key_fob"]
+lit = ["cab_needle", "cab_dial"]
 see = true
 [model.paint]
 bodywork = [0.645, 0.227, 0.13]
+fenders = [0.135, 0.15, 0.165]
+bumpers = [0.155, 0.175, 0.195]
+rack = [0.13, 0.15, 0.165]
+rims = [0.125, 0.14, 0.155]
 
 [[body]]
 name = "frame"
@@ -46,6 +54,7 @@ tyre_damping = 0.84
 friction = 1.41
 longitudinal_friction = 1.17
 lateral_friction = 0.86
+keyed = 0.3
 rolling_resistance = 0.016
 wear = 2
 tyre_pressure = 150
@@ -92,8 +101,8 @@ chase_distance_scale = 1.311
 seat = "driver"
 clip = "Drive_Truck"
 on = "driver_seat"
-hands = [{ part = "steering", mark = "grip_l" }, { part = "steering", mark = "grip_r" }]
-feet = [{ part = "pedal_l", mark = "pad" }, { part = "pedal_r", mark = "pad" }]
+hands = [{ part = "steering", mark = "grip_l" }, { part = "steering", mark = "grip_r", shift = { part = "cab_shifter", reach_s = 0.25, throw_s = 0.28, sweep_deg = 12, pull_deg = 14, lift = 0.04 } }]
+feet = [{ part = "cab_pedal_brake", mark = "pad" }, { part = "cab_pedal_throttle", mark = "pad" }]
 [driver.rim]
 wheel_ratio = 5.3
 
@@ -157,12 +166,90 @@ key = "R / F"
 pad = "RS click + -RS y"
 stick = ["right hat up / right hat down", "wheel hat up / wheel hat down"]
 
+[[control]]
+name = "range"
+kind = "select"
+positions = [0.18, 0.38, 0.68, 1.0]
+start = 3
+
+[[control]]
+name = "outlet"
+label = "Trailer hydraulics"
+kind = "axis"
+ends = ["lower", "raise"]
+key = "X / Z"
+
+[[control]]
+name = "hood_open"
+label = "Hood"
+kind = "toggle"
+key = "O"
+
+[[control]]
+name = "door_l_open"
+label = "Left door"
+kind = "toggle"
+key = "H"
+
+[[control]]
+name = "door_r_open"
+label = "Right door"
+kind = "toggle"
+key = "V"
+
+[[control]]
+name = "door_rear_open"
+label = "Rear door"
+kind = "toggle"
+key = "G"
+
+[[value]]
+name = "hood_pos"
+
+[[value]]
+name = "door_l_pos"
+
+[[value]]
+name = "door_r_pos"
+
+[[value]]
+name = "door_rear_pos"
+
+[[panel]]
+name = "panel_hood"
+body = "frame"
+at = [0.0, 1.41, 2.15]
+reach = 1.4
+controls = ["hood_open"]
+
+[[panel]]
+name = "panel_door_l"
+body = "frame"
+at = [0.95, 1.29, 0.1]
+reach = 1.3
+controls = ["door_l_open"]
+
+[[panel]]
+name = "panel_door_r"
+body = "frame"
+at = [-0.95, 1.29, 0.1]
+reach = 1.3
+controls = ["door_r_open"]
+
+[[panel]]
+name = "panel_door_rear"
+body = "frame"
+at = [-0.45, 1.32, -3.56]
+reach = 1.5
+controls = ["door_rear_open"]
+
 [[engine]]
 name = "diesel"
 seat = "driver"
 start_s = 1.25
 idle_rpm = 680
 rated_rpm = 3800
+flood = { at = [0.915, 2.26, 0.77], half = [0.12, 0.12, 0.12] }
 
 [[engine_voice]]
 name = "six"
@@ -193,6 +280,11 @@ outlet_hz = 1140
 block_modes_hz = [149, 268, 461, 793, 1340]
 mode_q = 6.8
 
+[[horn]]
+file = "g350d_horn.wav"
+release_s = 0.08
+pitch = 1.0
+
 [[drive_voice]]
 driveline_whine = 0.002
 driveline_hiss = 0.018
@@ -201,9 +293,13 @@ driveline_hiss_hz = 460
 driveline_speed = 13.0
 driveline_coast = 0.58
 rolling_gain = 0.82
+park_brake = "g350d_park.wav"
+park_brake_gain = 0.45
 
 [scripts]
+step = "doors_step.luau"
 render = "engine_load.luau"
+cab = "cab.luau"
 
 [[road_drive]]
 name = "drive"
@@ -214,6 +310,7 @@ steer = "steer.value"
 brake = "stop.value"
 park = "handbrake.value"
 four_wheel_drive = true
+range_box = true
 limited_slip = 5.8
 steer_max_deg = 34
 steer_rate = 1.35
@@ -236,7 +333,8 @@ keep_reach = 8.0
 couple = "couple.value"
 brake = "drive.brake"
 unseated = "brake"
-takes = ["forward_station", "trailer", "bale_trailer"]
+outlet = "outlet.value"
+takes = ["forward_station", "trailer", "bale_trailer", "screener", "wheeled_crusher"]
 
 [winch]
 mount = [0, 0.672, 2.324]
@@ -251,29 +349,81 @@ rope_kg_m = 0.64
 rope_kn = 2850
 home_m = 0.18
 
+[rings]
+length = 0.09
+damping = 0.12
+max_deg = 170
+tug = 10
+
 [[recovery]]
 body = "frame"
 side = "front"
 at = [0.435, 0.722, 2.256]
 through = [1, 0, 0]
+face = [0, 0, 1]
+drawn = false
+ring = "tow_ring_front_l"
 
 [[recovery]]
 body = "frame"
 side = "front"
 at = [-0.435, 0.722, 2.256]
 through = [1, 0, 0]
+face = [0, 0, 1]
+drawn = false
+ring = "tow_ring_front_r"
 
 [[recovery]]
 body = "frame"
 side = "rear"
 at = [0.35, 0.712, -3.558]
 through = [1, 0, 0]
+face = [0, 0, -1]
+drawn = false
+ring = "tow_ring_back_l"
 
 [[recovery]]
 body = "frame"
 side = "rear"
 at = [-0.35, 0.712, -3.558]
 through = [1, 0, 0]
+face = [0, 0, -1]
+drawn = false
+ring = "tow_ring_back_r"
+
+[wipers]
+sweep_deg = 92
+period_s = 1.35
+
+[[key_fob]]
+part = "cab_key_fob"
+length = 0.058
+damping = 0.22
+max_deg = 45
+
+[[key_fob]]
+part = "cab_belt_l"
+length = 0.26
+damping = 0.3
+max_deg = 25
+
+[[key_fob]]
+part = "cab_belt_r"
+length = 0.26
+damping = 0.3
+max_deg = 25
+
+[[tell_tale]]
+part = "cab_tell_brake"
+when = "park_brake"
+
+[[tell_tale]]
+part = "cab_tell_beacon"
+when = "warning_light"
+
+[warning_light]
+part = "body"
+at = [0.0, 2.42, 0.36]
 
 [[lamp]]
 part = "body"
@@ -284,6 +434,38 @@ aim = [0.0, -0.085, 1.0]
 part = "body"
 at = [-0.683, 1.199, 2.164]
 aim = [0.0, -0.085, 1.0]
+
+[[lamp]]
+part = "body"
+at = [0.683, 1.034, 2.205]
+aim = [0.0, -0.14, 1.0]
+
+[[lamp]]
+part = "body"
+at = [-0.683, 1.034, 2.205]
+aim = [0.0, -0.14, 1.0]
+
+[[lamp]]
+part = "body"
+at = [0.56, 2.34, 0.615]
+aim = [0.0, -0.1, 1.0]
+
+[[lamp]]
+part = "body"
+at = [-0.56, 2.34, 0.615]
+aim = [0.0, -0.1, 1.0]
+
+[[lamp]]
+part = "body"
+kind = "marker"
+at = [0.736, 1.495, 2.055]
+aim = [0.0, 0.0, 1.0]
+
+[[lamp]]
+part = "body"
+kind = "marker"
+at = [-0.736, 1.495, 2.055]
+aim = [0.0, 0.0, 1.0]
 
 [[lamp]]
 part = "body"

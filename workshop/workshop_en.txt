@@ -1,25 +1,28 @@
-title=Mercedes-Benz G 350 d Expedition Pack | 4x4, Lift, Tracks & 6x6
+title=Mercedes-Benz G 350 d Expedition Pack | 4x4, Lift, Tracks, 6x6 & Recovery Crane
 visibility=public
 description=[url=https://boosty.to/lrgpp][img]https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/8c3ca38cad249433101996da44c5ddcf8cc463c0/docs/banner.png[/img][/url]
 description=Free and open source. The code is written by an AI; the direction, the testing and the time are mine. If the mod made your game better: [url=https://boosty.to/lrgpp]support on Boosty[/url].
 description=
-description=[h1]Four G Wagons for one job site[/h1]
-description=Tow the game's mobile HQ to the next site and dispatch equipment from there. Every version seats four and has a 30 m front winch rated at 54 kN. The HQ is the original Forward Station trailer, obtained separately.
+description=[h1]Five G Wagons for one job site · v1.2.0[/h1]
+description=Tow the game's mobile HQ to your next site, run tipping trailers on the rear hydraulic outlet, or recover stuck rigs with the new 6×6 crane. Every version includes a 30 m / 54 kN front winch, stock-height HQ hitch, working snorkel, 4-range transfer case, 5 paint zones, night optics and custom horn & handbrake audio.
 description=[list]
-description=[*][b]Station Wagon 4.5[/b] — compact 4×4. A sloping skid, more clearance and a shorter first gear help at abrupt banks and ruts.
-description=[*][b]High Trail[/b] — lifted 4×4 with 1.03 m tyres, wider stance and more suspension travel. The hitch stays at trailer height.
-description=[*][b]Snowcat[/b] — four animated track modules for soft ground. Wide, low-pressure wheels handle contact with the terrain. Steer like a car, not a tank.
-description=[*][b]Expedition 6×6[/b] — three powered axles, a walking rear tandem and an extended body. Allow extra room in turns.
+description=[*][b]Station Wagon 4.5[/b] — compact 4×4 with sloping skid, shorter first gear, 900 mm tyres and 24V dash radio. Original ID preserved.
+description=[*][b]High Trail[/b] — lifted 4×4 with 1.03 m tyres, wider stance, exposed solid-axle linkages, inclinometer and aux switch bank.
+description=[*][b]Snowcat[/b] — four animated 37-shoe track modules on wide low-pressure contacts with low-speed mud/snow visual slip. Steers like a car.
+description=[*][b]Expedition 6×6[/b] — three powered axles, walking rear tandem (±7°), rear roof ladder and extended hitch (screener, wheeled crusher).
+description=[*][b]6×6 Recovery Crane[/b] — 2-door chassis-cab with working hydraulic knuckle-boom crane (slew, boom, telescope, plumb hook, 2.8 t overload alert), telescopic outriggers & ground-sensing jacks, flatbed deck, side tool locker, winch and HQ hitch.
 description=[/list]
-description=Horizontal W464 rear lights, a working right reversing light and an offset spare. The red rear fog lens is decorative. All four bodies can be repainted.
 description=
-description=[h2]Hitch and recovery[/h2]
-description=Stop at the drawbar and press [b]T[/b]. Check the support leg before moving. Also accepts the standard and bale trailers. Take the front hook on foot and attach it to a tree or recovery eye. [b]R / F[/b] reel in or pay out from the seat. The remote is on the left front wing. Space brakes; P toggles the parking brake.
+description=[h2]First-person W464 cabin & opening panels[/h2]
+description=All 5 vehicles feature a full W464 cabin with 3 real reflective mirrors, animated speed/RPM needles, live pedals, animated 9G-Tronic shifter, working wipers, hanging key fob & seatbelts, and brake/beacon telltales. Open the hood, front doors and rear door (tool locker on Crane) from the cab ([b]O / H / V / G[/b]) or on foot via walk-up panels — even with the engine off — revealing a full 3D [b]OM 656[/b] inline-6 diesel engine bay.
 description=
-description=[h2]Install · v1.1.0[/h2]
-description=Subscribe once, enable the G 350 d pack in Mods and choose a vehicle at the station. No separate pickup, loader or other mod required. For Dirt Town 0.2.0, format 2. Do not keep a manual copy enabled alongside Workshop.
-description=[b]Save-Guard:[/b] Back up before updating. Before removal, stow all lines, detach trailers, return all four types to the station and save. Removing deployed vehicles is untested.
-description=Unofficial fan models. Gallery images are renders. The game adds the winch housing and hook. Co-op and loaded trail driving have not been independently stress-tested.
+description=[h2]Controls[/h2]
+description=[b]T[/b] hitch · [b]1–4[/b] transfer case · [b]X / Z[/b] ([b]PgUp/PgDn[/b] on Crane) trailer hydraulics · [b]R / F[/b] front winch · [b]M[/b] horn · [b]B[/b] beacon · [b]O / H / V / G[/b] hood & doors. Recovery Crane: [b]X / Z[/b] outriggers · [b]Arrows[/b] slew & boom · [b]L / J[/b] telescope · [b]I / K[/b] hook · [b]U[/b] hook load (also accessible at side valve panels on foot).
+description=
+description=[h2]Install · v1.2.0[/h2]
+description=Subscribe once, enable the G 350 d pack in Mods and pick any of the 5 vehicles at the station. Dirt Town 0.2.0, format 2. No extra loader or mod required. Do not enable a local copy alongside Workshop.
+description=[b]Save-Guard:[/b] Existing vehicle IDs are preserved; back up saves before updating. Before removal, stow lines, detach trailers, return all 5 vehicles to the station and save.
+description=Unofficial fan models. Gallery images are Blender 5.3 renders; the game adds its own winch housing and hook. Live Dirt Town 0.2.0 rev 7 loading & offline unit/clearance tests verified; loaded in-world driving, live crane lifting and 2-player co-op door sync were not tested interactively in multiplayer.
 description=
 description=[b]My Dirt Town mods:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3862247526]Mod Economy[/url] (optional)
 description=[url=https://github.com/druidqwerty/DirtTownG350d]Source, manual install and release notes[/url]

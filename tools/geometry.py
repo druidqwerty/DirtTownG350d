@@ -1,13 +1,36 @@
 """Small indexed hard-surface modeller. X left, Y up, Z forward, all lengths in metres."""
 from collections import defaultdict
 from math import cos, sin, pi
+from pathlib import Path
 from struct import pack
 import numpy as np
 
 X, Y, Z = np.eye(3)
 O = np.zeros(3)
+PAINTS = ('bodywork', 'fenders', 'bumpers', 'rack', 'rims')
 PAINT = 'bodywork'
+FENDERS = 'fenders'
+BUMPERS = 'bumpers'
+RACK = 'rack'
+RIMS = 'rims'
 GLASS = 'glass'
+LAMP = 'lamp'
+BEACON = 'beacon'
+MIRROR = 'mirror'
+
+_SPECIAL_SLOTS = {
+    GLASS: (5, (74, 103, 118, 92), 92),
+    LAMP: (6, (242, 246, 250, 255), 255),
+    BEACON: (7, (255, 148, 28, 255), 255),
+    MIRROR: (11, (196, 208, 214, 255), 255),
+}
+
+
+def fnv1a_64(data: bytes) -> int:
+    h = 0xcbf29ce484222325
+    for b in data:
+        h = ((h ^ b) * 0x100000001b3) & 0xffffffffffffffff
+    return h
 
 
 def unit(v):
@@ -20,12 +43,29 @@ def basis(axis):
     return u, np.cross(w, u), w
 
 
+def _material(c):
+    if isinstance(c, tuple):
+        if len(c) != 2 or c[0] not in _SPECIAL_SLOTS:
+            raise ValueError(f'Unsupported material tuple: {c!r}')
+        tag, hex_rgb = c
+        slot, _, alpha = _SPECIAL_SLOTS[tag]
+        rgb = bytes.fromhex(hex_rgb)
+        if len(rgb) != 3:
+            raise ValueError(f'Expected 6-digit hex color, got {hex_rgb!r}')
+        return slot, -1, (rgb[0], rgb[1], rgb[2], alpha)
+    if c in PAINTS:
+        return 0, PAINTS.index(c), (228, 228, 228, 255)
+    if c in _SPECIAL_SLOTS:
+        slot, rgba, _ = _SPECIAL_SLOTS[c]
+        return slot, -1, rgba
+    rgb = bytes.fromhex(c)
+    if len(rgb) != 3:
+        raise ValueError(f'Expected 6-digit hex color, got {c!r}')
+    return 10, -1, (rgb[0], rgb[1], rgb[2], 255)
+
+
 def color(c):
-    if c == PAINT:
-        return (228, 228, 228, 255)
-    if c == GLASS:
-        return (74, 103, 118, 92)
-    return tuple(bytes.fromhex(c)) + (255,)
+    return _material(c)[2]
 
 
 def loops(v, closed=True):
@@ -40,6 +80,7 @@ class Model:
     def __init__(self):
         self.parts = {}
         self.draws = defaultdict(list)
+        self.paint_draws = defaultdict(list)
         # Absolute draw coordinates are authored relative to the active assembly.
         self.offset = np.zeros(3)
         self.part('body', O, None)
@@ -50,7 +91,11 @@ class Model:
         self.active = name
 
     def add(self, c, xyz, normals, indices):
-        slot = 0 if c == PAINT else 5 if c == GLASS else 10
+        slot, paint_idx, rgba = _material(c)
+        idx = np.asarray(indices, dtype='<u4')
+        if idx.size == 0:
+            return
+        assert idx.size % 3 == 0
         pos = np.asarray(xyz) + self.offset - self.parts[self.active][1]
         data = np.empty((len(pos), 7), dtype='<f4')
         data[:, :3] = pos
@@ -59,8 +104,23 @@ class Model:
         # Canonicalize just the XYZ/normal lanes, never the packed colour word.
         components = data[:, :6]
         components[np.abs(components) < 1e-10] = 0.0
-        data.view('u1')[:, -4:] = color(c)
-        self.draws[self.active, slot].append((data, np.asarray(indices, dtype='<u4')))
+        data.view('u1')[:, -4:] = rgba
+        if slot == 0:
+            self.paint_draws[self.active, paint_idx].append((data, idx))
+        else:
+            self.draws[self.active, slot].append((data, idx))
+
+    def scale_part(self, name, scale):
+        s = np.asarray(scale, dtype=np.float64)
+        for store in (self.draws, self.paint_draws):
+            for (part, _), chunks in store.items():
+                if part != name:
+                    continue
+                for vertices, _ in chunks:
+                    vertices[:, :3] *= s
+                    vertices[:, 3:6] = unit(vertices[:, 3:6] / s)
+                    components = vertices[:, :6]
+                    components[np.abs(components) < 1e-10] = 0.0
 
     def face(self, c, vertices, out=None):
         v = np.array(vertices)
@@ -149,20 +209,47 @@ class Model:
         w=unit(q-p); v=unit(np.cross(w,side)); u=np.cross(v,w)
         self.box(c,.5*(p+q),(width,depth or width,np.linalg.norm(q-p)),r,(u,v,w))
 
-    def save(self,path):
-        names=list(self.parts)
-        nodes=[]; prim=[]; vertices=[]; indices=[]; paints=[]
-        nv=ni=0
-        for name,(parent,pivot) in self.parts.items():
-            local=pivot-self.parts[parent][1] if parent else pivot
-            nodes.append(pack('<32si7f',name.encode(),names.index(parent) if parent else -1,*local,0,0,0,1))
-        for (part,slot),chunks in self.draws.items():
-            base=nv; start=ni
-            for v,i in chunks:
-                vertices.append(v.tobytes()); indices.append((i+(nv-base)).astype('<u4').tobytes())
-                nv+=len(v); ni+=i.size
-            prim.append(pack('<5I',names.index(part),slot,start,ni-start,base))
-            paints.append(pack('<i',0 if slot==0 else -1))
-        header=pack('<4s5I',b'DIGM',4,len(nodes),len(prim),nv,ni)
-        path.write_bytes(header+b''.join(nodes+prim+vertices+indices+[pack('<I32s',1,PAINT.encode())]+paints))
+    def save(self, path):
+        path = Path(path)
+        names = list(self.parts)
+        nodes = []
+        prim = []
+        vertices = []
+        indices = []
+        paints = []
+        nv = ni = 0
+        for name, (parent, pivot) in self.parts.items():
+            local = pivot - self.parts[parent][1] if parent else pivot
+            nodes.append(pack('<32si7f', name.encode(), names.index(parent) if parent else -1, *local, 0, 0, 0, 1))
+        for (part, paint_idx), chunks in self.paint_draws.items():
+            base = nv
+            start = ni
+            for v, i in chunks:
+                vertices.append(v.tobytes())
+                indices.append((i + (nv - base)).astype('<u4').tobytes())
+                nv += len(v)
+                ni += i.size
+            count = ni - start
+            if count == 0:
+                continue
+            assert count % 3 == 0
+            prim.append(pack('<5I', names.index(part), 0, start, count, base))
+            paints.append(pack('<i', paint_idx))
+        for (part, slot), chunks in self.draws.items():
+            base = nv
+            start = ni
+            for v, i in chunks:
+                vertices.append(v.tobytes())
+                indices.append((i + (nv - base)).astype('<u4').tobytes())
+                nv += len(v)
+                ni += i.size
+            count = ni - start
+            if count == 0:
+                continue
+            assert count % 3 == 0
+            prim.append(pack('<5I', names.index(part), slot, start, count, base))
+            paints.append(pack('<i', -1))
+        header = pack('<4s5I', b'DIGM', 4, len(nodes), len(prim), nv, ni)
+        paint_table = pack('<I', len(PAINTS)) + b''.join(pack('<32s', p.encode('ascii')) for p in PAINTS)
+        path.write_bytes(header + b''.join(nodes + prim + vertices + indices + [paint_table] + paints))
         print(f'{len(nodes)} parts, {len(prim)} draws, {nv} vertices, {ni//3} triangles, {path.stat().st_size} bytes')

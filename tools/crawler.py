@@ -312,6 +312,13 @@ local function finite(v)
     return v
 end
 
+local function clamp01(v)
+    v = finite(v)
+    if v < 0 then return 0 end
+    if v > 1 then return 1 end
+    return v
+end
+
 function render(dt)
     mixEngine(dt)
     if not (dt > 0) or machine.stream_held() then return end
@@ -320,6 +327,18 @@ function render(dt)
     local forward = finite(vector.dot(velocity, chassis:forward()))
     local left = -finite(vector.dot(velocity, chassis:right()))
     local yaw = finite(vector.dot(chassis:spin(), chassis:up()))
+    local thr = finite(machine.throttle())
+    local can_slip = false
+    if machine.running() and machine.braking ~= nil then
+        local br = machine.braking()
+        if not br or br == 0 then
+            can_slip = math.abs(thr) > 0.12
+        end
+    end
+    local load_share = 0
+    if can_slip then
+        load_share = clamp01(machine.drive_load())
+    end
     for i=1,#gear do
         local p = gear[i]
         local speed = forward - yaw * p.x
@@ -336,7 +355,12 @@ function render(dt)
             p.knuckle:turn(math.deg(p.angle))
             speed = speed * math.cos(p.angle) + across * math.sin(p.angle)
         end
-        advance(p, speed * dt)
+        local belt_speed = speed
+        if can_slip and math.abs(speed) < 0.8 then
+            local fade = 1.0 - math.abs(speed) / 0.8
+            belt_speed = belt_speed + thr * (0.35 + 0.65 * load_share) * fade * 1.4
+        end
+        advance(p, belt_speed * dt)
     end
 end
 '''

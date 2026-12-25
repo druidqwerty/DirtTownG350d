@@ -6,7 +6,7 @@ X is left; lens profiles use millimetres, with depth increasing towards -Z.
 """
 import numpy as np
 
-from geometry import Z, loops, unit
+from geometry import LAMP, Z, loops, unit
 
 
 _UPPER_X, _UPPER_Y = 704, 840
@@ -78,14 +78,14 @@ def _combination(m, side):
     # Stamped recess, black gasket and raised ruby lens edge. This extends
     # past the corner panel but stops short of the bumper and door hinges.
     _mould(m, side, x, y, [
-        (None,     2270, _round_rect(300, 119, 17)),
-        ('101419', 2278, _round_rect(304, 123, 19)),
-        ('2a3035', 2284, _round_rect(302, 121, 18)),
-        ('101419', 2287, _round_rect(296, 115, 16)),
-        ('640d18', 2300, _round_rect(292, 112, 17)),
-        ('b21522', 2307, _round_rect(286, 108, 19)),
-        ('e02d33', 2310, _round_rect(280, 102, 23)),
-    ], cap='8f101c')
+        (None,             2270, _round_rect(300, 119, 17)),
+        ('101419',         2278, _round_rect(304, 123, 19)),
+        ('2a3035',         2284, _round_rect(302, 121, 18)),
+        ('101419',         2287, _round_rect(296, 115, 16)),
+        ((LAMP, '640d18'), 2300, _round_rect(292, 112, 17)),
+        ((LAMP, 'b21522'), 2307, _round_rect(286, 108, 19)),
+        ((LAMP, 'e02d33'), 2310, _round_rect(280, 102, 23)),
+    ], cap=(LAMP, '8f101c'))
 
     # A continuous optical loop, not stacked rectangular bulbs. The clear
     # return has a warm inner filter and a pale, polished outer edge.
@@ -94,20 +94,22 @@ def _combination(m, side):
                  ('fa4641', 'f5f3e8', 2316, 39), ('d0192a', 'e1e1d7', 2317, 32),
                  ('bd0d22', 'ecae68', 2316, 20), ('8d0c18', 'ad623d', 2313, 16),
                  ('68101b', '806155', 2310, 15)]
-        _mould(m, side, x, y, [(clear if outer else red, d, _guide(r, outer))
-                               for red, clear, d, r in bands], closed=False)
+        _mould(m, side, x, y, [
+            (None if red is None else (LAMP, clear if outer else red), d, _guide(r, outer))
+            for red, clear, d, r in bands
+        ], closed=False)
 
     # Central retroreflector with two end cells and a fine prismatic insert.
     _mould(m, side, x, y, [
-        (None,     2309, _round_rect(215, 29, 14)),
-        ('71101d', 2313, _round_rect(213, 27, 13)),
-        ('fa483f', 2316, _round_rect(207, 21, 10)),
-    ], cap='ce2027')
+        (None,             2309, _round_rect(215, 29, 14)),
+        ((LAMP, '71101d'), 2313, _round_rect(213, 27, 13)),
+        ((LAMP, 'fa483f'), 2316, _round_rect(207, 21, 10)),
+    ], cap=(LAMP, 'ce2027'))
     for offset in (-54, 54):
         m.box('88101b', (side * (x + offset) * .001, y * .001, -2.3165), (.003, .020, .002))
     for u in range(-90, 91, 6):
         if abs(u) != 54:  # Leave the two cell dividers clear.
-            _flute(m, side * (x + u), y, 2316, 2.4, 7, 'e83330', 'fb5343')
+            _flute(m, side * (x + u), y, 2316, 2.4, 7, (LAMP, 'e83330'), (LAMP, 'fb5343'))
 
 
 def _bumper_light(m, side):
@@ -117,20 +119,21 @@ def _bumper_light(m, side):
     fog = side == 1
     rim, bevel, lens, prism = (('74101a', 'bd1723', 'e32c2b', 'fd5450') if fog else
                                ('63747a', 'a9b7bc', 'd2dfe1', 'f2f3ed'))
+    opt = (lambda h: h) if fog else (lambda h: (LAMP, h))
     _mould(m, side, x, y, [
-        (None,     d-4, _round_rect(147, 85, 19)),
-        ('101419', d+3, _round_rect(147, 85, 19)),
-        ('343b40', d+6, _round_rect(141, 79, 16)),
-        ('101419', d+6, _round_rect(133, 71, 13)),
-        (rim,      d+8, _round_rect(129, 67, 13)),
-        (bevel,   d+11, _round_rect(120, 59, 12)),
-    ], cap=lens)
+        (None,       d-4, _round_rect(147, 85, 19)),
+        ('101419',   d+3, _round_rect(147, 85, 19)),
+        ('343b40',   d+6, _round_rect(141, 79, 16)),
+        ('101419',   d+6, _round_rect(133, 71, 13)),
+        (opt(rim),   d+8, _round_rect(129, 67, 13)),
+        (opt(bevel), d+11, _round_rect(120, 59, 12)),
+    ], cap=opt(lens))
     for offset in (-54, 54):
         centre = np.array([side * (x + offset), y, -d-11]) * .001
         m.cylinder(rim, centre, -Z, .0056, .002, 10)
         m.cylinder('9fa9ac', centre - .001*Z, -Z, .0037, .002, 6)
     for i in range(-5, 6):
-        _flute(m, side * x + 8*i, y, d + 11, 3, 20 - .4*i*i, bevel, prism)
+        _flute(m, side * x + 8*i, y, d + 11, 3, 20 - .4*i*i, opt(bevel), opt(prism))
 
 
 def add_lights(m):

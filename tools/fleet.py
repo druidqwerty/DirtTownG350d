@@ -12,8 +12,8 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 DST = ROOT / 'dq_g350d_45'
 TEMPLATE = Path(__file__).with_name('vehicle_template.toml')
-VERSION = '1.1.0'
-REVISION = 6
+VERSION = '1.2.0'
+REVISION = 7
 
 
 @dataclass(frozen=True)
@@ -36,6 +36,12 @@ class Spec:
     spring: float
     extension: float = 0.0
     pods: bool = False
+    keyed: float = 0.18
+    crane: bool = False
+    fenders: tuple[float, float, float] = (0.135, 0.150, 0.165)
+    bumpers: tuple[float, float, float] = (0.155, 0.175, 0.195)
+    rack: tuple[float, float, float] = (0.130, 0.150, 0.165)
+    rims: tuple[float, float, float] = (0.125, 0.140, 0.155)
 
     @property
     def axles(self):
@@ -50,6 +56,8 @@ class Spec:
 
     @property
     def rig(self):
+        if self.crane:
+            return 'crane_rig.toml'
         return 'carriers.toml' if self.pods else 'tandem.toml' if self.extension else 'road.toml'
 
     @property
@@ -72,13 +80,21 @@ class Spec:
 
 FLEET = (
     Spec('g350d','dq_station_wagon45','Mercedes-Benz G 350 d Station Wagon 4.5',
-         (.345,.390,.261), .080,.450,.310,1.690,175,3300,5.48,6.65,34.7,33,.305,1.93),
+         (.345,.390,.261), .080,.450,.310,1.690,175,3300,5.48,6.65,34.7,33,.305,1.93,
+         keyed=.18),
     Spec('lift','dq_g350d_lift','G 350 d 4x4 | High Trail',
-         (.765,.604,.361), .250,.515,.365,1.845,135,3500,6.35,7.10,28.0,32,.365,1.81),
+         (.765,.604,.361), .250,.515,.365,1.845,135,3500,6.35,7.10,28.0,32,.365,1.81,
+         keyed=.32, rims=(.150,.165,.180)),
     Spec('tracks','dq_g350d_tracks','G 350 d | Snowcat',
-         (.274,.497,.615), .235,.503,.415,2.090,70,3920,7.85,7.20,16.0,28,.332,1.88,pods=True),
+         (.274,.497,.615), .235,.503,.415,2.090,70,3920,7.85,7.20,16.0,28,.332,1.88,
+         pods=True, keyed=.44, rack=(.150,.170,.190)),
     Spec('six','dq_g350d_6x6','G 350 d 6x6 | Expedition',
-         (.645,.227,.130), .170,.475,.340,1.790,150,4320,6.40,7.60,24.0,34,.338,1.90,extension=1.18),
+         (.645,.227,.130), .170,.475,.340,1.790,150,4320,6.40,7.60,24.0,34,.338,1.90,
+         extension=1.18, keyed=.30),
+    Spec('crane','dq_g350d_crane','G 350 d 6x6 | Recovery Crane',
+         (.840,.560,.120), .170,.475,.340,1.790,155,4580,6.60,7.90,22.0,34,.338,2.02,
+         extension=1.18, keyed=.30, crane=True,
+         bumpers=(.165,.185,.205), rack=(.140,.160,.180), rims=(.160,.175,.190)),
 )
 
 
@@ -112,8 +128,22 @@ def hull(spec):
 def vehicle(spec, lights):
     d=tomllib.loads(TEMPLATE.read_text('utf8'))
     dy=spec.lift; ext=spec.extension
+    is_crane=bool(getattr(spec, 'crane', False))
     d['name']=spec.label
-    d['model'].update(file=spec.file+'.mesh',rig=spec.rig,paint={'bodywork':list(spec.paint)})
+    d['model'].update(
+        file=spec.file+'.mesh',
+        rig=spec.rig,
+        walk=spec.file+'.walk.toml',
+        coarse=spec.file+'.coarse',
+        walk_bodies=['frame'],
+        paint={
+            'bodywork': list(spec.paint),
+            'fenders': list(getattr(spec, 'fenders', (0.135, 0.150, 0.165))),
+            'bumpers': list(getattr(spec, 'bumpers', (0.155, 0.175, 0.195))),
+            'rack': list(getattr(spec, 'rack', (0.130, 0.150, 0.165))),
+            'rims': list(getattr(spec, 'rims', (0.125, 0.140, 0.155))),
+        },
+    )
     if spec.pods:
         d['model']['frames']=[dict(body='frame')]
         d['scripts']['render']='snowcat.luau'
@@ -127,6 +157,7 @@ def vehicle(spec, lights):
                   suspension_freq=spec.spring,suspension_damping=.81,tyre_pressure=spec.pressure,
                   tyre_freq=5.7,friction=1.55 if spec.pods else 1.41,
                   longitudinal_friction=1.17,lateral_friction=.86 if ext else .91,
+                  keyed=getattr(spec, 'keyed', .18),
                   shear_gain=4.45 if spec.pods else 3.6, compact_depth=.14 if spec.pods else .105,
                   rolling_resistance=.024 if spec.pods else .016)
     # flat_length is a per-wheel field, rejected by Dirt Town on [wheels].
@@ -142,13 +173,22 @@ def vehicle(spec, lights):
     driver['chase_distance_scale']=1.10+.15*ext+.2*dy
     for passenger in d['passenger_seat']:
         passenger['at'][1]+=dy
+    for panel in d['panel']:
+        panel['at'][1]+=dy
+        if panel['name']=='panel_door_rear':
+            panel['at'][2]-=ext
+    d['engine'][0]['flood']['at'][1]+=dy
     drive=d['road_drive'][0]
     drive.update(axles=[n for n,_ in spec.axles],differential_ratio=spec.diff,
                  gear_ratios=[spec.first,4.08,2.74,1.92,1.42,1.12,.92,.76,.61],
                  reverse_ratios=[-5.69],torque_curve=[.81,1.0,.77],limited_slip=5.8,
                  brake_torque=5600 if dy>.10 else 4900,steer_max_deg=spec.steer,
-                 steer_rate=1.12 if spec.pods else 1.35,max_speed=spec.top_speed)
-    d['hitch'][0]['at']=spec.pin
+                 steer_rate=1.12 if spec.pods else 1.35,max_speed=spec.top_speed,
+                 range_box=True)
+    hitch=d['hitch'][0]
+    hitch['at']=spec.pin
+    if ext:
+        hitch['takes']=['forward_station','trailer','bale_trailer','screener','wheeled_crusher']
     d['winch']['mount']=spec.winch
     d['winch']['remote_mount'][1]+=dy
     for eye in d['recovery']:
@@ -156,13 +196,17 @@ def vehicle(spec, lights):
         if eye['side']=='rear':
             eye['at'][0]=.35 if eye['at'][0]>0 else -.35
             eye['at'][2]-=ext
-    d['lamp']=[l for l in d['lamp'] if 'kind' not in l]
+    d['warning_light']['at'][1]+=dy
+    d['lamp']=[l for l in d['lamp'] if l.get('kind') not in ('tail','backup')]
     for light in d['lamp']:
         light['at'][1]+=dy
     for kind,(x,y,z) in lights:
         d['lamp'].append(dict(part='body', kind=kind, at=[x,y+dy,z-ext],aim=[0,-.08,-1]))
     d['exhaust']['at'][1]+=dy
     d['exhaust']['at'][2]-=ext
+    if is_crane:
+        import crane_kit
+        d=crane_kit.crane_vehicle_patch(d, spec)
     return d
 
 
@@ -210,6 +254,9 @@ def write_rig(spec):
     rig: dict[str,list]={'road_wheel':[dict(part=name,wheel=i) for i,name in enumerate(spec.centers)]}
     if spec.pods:
         rig['rigid_axle']=[dict(part='carrier_'+k,wheels=[i,i+1],frame=0) for k,i in [('f',0),('r',2)]]
+    if getattr(spec, 'crane', False):
+        import crane_kit
+        rig.update(crane_kit.crane_rig_rows(spec))
     write_table(spec.rig,rig)
 
 
@@ -220,5 +267,15 @@ def manifest():
 
 
 def payload():
-    return sorted({'mod.toml','engine_load.luau','snowcat.luau',*(s.rig for s in FLEET),
-                  *(s.file+ext for s in FLEET for ext in ('.mesh','.toml'))})
+    return sorted({
+        'mod.toml',
+        'engine_load.luau',
+        'snowcat.luau',
+        'cab.luau',
+        'doors_step.luau',
+        'crane_step.luau',
+        'g350d_horn.wav',
+        'g350d_park.wav',
+        *(s.rig for s in FLEET),
+        *(s.file+ext for s in FLEET for ext in ('.mesh','.toml','.walk.toml','.coarse')),
+    })

@@ -24,8 +24,11 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           python -m pip install numpy==1.26.2 lupa==2.8
           python -W error tools/check_load.py
+          python -W error tools/test_cab_doors.py
+          python -W error tools/test_crane.py
           python -W error tools/test_crawler.py
           python -W error tools/build.py
+          python -W error tools/check.py
           python -W error tools/check_skid.py
           git diff --exit-code -- dq_g350d_45
           python -W error tools/package_mod.py
@@ -34,6 +37,8 @@ jobs:
         with:
           subject-path: |
             dq_g350d_45/*.mesh
+            dq_g350d_45/*.coarse
+            dq_g350d_45/*.wav
             dist/*.zip
       - uses: actions/upload-artifact@v4
         with:

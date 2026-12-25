@@ -2,80 +2,92 @@
 
 [![LrgPP on Boosty](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/8c3ca38cad249433101996da44c5ddcf8cc463c0/docs/banner.png)](https://boosty.to/lrgpp)
 
-**v1.1.0 · Dirt Town 0.2.0 · Format 2** — [Русский](#русский) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) · [Release ZIP](https://github.com/druidqwerty/DirtTownG350d/releases/tag/v1.1.0)
+**v1.2.0 · Dirt Town 0.2.0 · Format 2** — [Русский](#русский) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) · [Release ZIP](https://github.com/druidqwerty/DirtTownG350d/releases/tag/v1.2.0)
 
-![Four G 350 d models — Blender renders](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/v1.1.0/preview/fleet.jpg)
+![Five G 350 d models — Blender renders](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/v1.2.0/preview/fleet.jpg)
 
 ## English
 
-Move the game's own mobile HQ to your next job with a four-seat 4×4. The rear pin accepts the Forward Station, the standard trailer and the bale trailer. The front winch has a 30 m line and a 54 kN rating. The olive body can be repainted. A snorkel, skid plate, two spares and an expedition rack complete the build.
+Move the game's own mobile HQ to your next job, service stuck machinery and work from a detailed first-person W464 cabin. Every vehicle keeps the 30 m / 54 kN front winch and the rear pin at stock height (`0.595 m`) for the Forward Station, standard trailer and bale trailer — now with a working rear hydraulic outlet for tipping trailers, a working snorkel air intake, a 4-range transfer case, five independent paint zones and custom horn & handbrake audio.
 
-**Choose one of four vehicles at the station.** Each gets the same rear pin, winch, load-responsive diesel sound and W464-style horizontal tail lights. The white reversing light is on the right; the red fog lens on the left is decorative.
+**Choose one of five vehicles at the station.** All four existing vehicle IDs stay unchanged for save compatibility, plus a new fifth recovery truck (`dq_g350d_crane`):
 
 | Model | What changes |
 | --- | --- |
-| Station Wagon 4.5 | 4×4, sloping skid plate, shorter first gear, 900 mm tyres. Same vehicle ID as before. |
-| High Trail | Lifted 4×4 with a 170 mm higher body than the new base model, wider stance and 1,030 mm tyres. |
-| Snowcat | Four animated 37-shoe track modules on wide low-pressure road-wheel contacts. The front pair follows the direction of travel and holds its angle at rest. No pivot turns. |
-| Expedition | 6×6 with three powered axles, rear tandem and two extra equipment bays. 1.18 m longer than the base. |
+| Station Wagon 4.5 | Compact 4×4, sloping skid plate, shorter first gear, 900 mm tyres, 24V dash radio & 4.5 t data plaque. Same ID (`dq_station_wagon45`). |
+| High Trail | Lifted 4×4 (+170 mm over base), wider stance, 1,030 mm tyres, exposed solid-axle linkages, inclinometer & aux switch bank. |
+| Snowcat | Four animated 37-shoe track modules on wide low-pressure road-wheel contacts, plus low-speed mud/snow visual track slip. Steers like a car. |
+| Expedition 6×6 | Three powered axles, walking rear tandem (±7°), +1.18 m frame, rear roof ladder, CTIS dash panel and extended hitch (`screener`, `wheeled_crusher`). |
+| 6×6 Recovery Crane | 2-door chassis-cab with working hydraulic knuckle-boom crane (slew, boom, telescope, plumb hook + `2.8 t` load telemetry), telescopic outriggers & jacks, flatbed `[deck]`, side tool locker, winch and HQ hitch (`screener`, `wheeled_crusher`). |
 
-Roof gear and side lockers are cosmetic. The three conversions are original off-road builds, not factory specifications.
+### Interior, opening panels & native features
+
+- **First-person W464 cabin** on all 5 vehicles: utilitarian dashboard, grab handle, turbine vents, 3 diff-lock switches, animated speedometer & tachometer needles (`cab.luau`), live brake/throttle pedals, 9G-Tronic shifter animated by the driver's right hand, 3 real reflective mirrors (`slot = 11`), working windshield wipers, hanging ignition key fob & B-pillar seatbelts, plus parking-brake and beacon dashboard telltales.
+- **Opening hood, front doors & rear door (side tool locker on Crane):** open and close smoothly from both inside the cab (`O / H / V / G`) and on foot via walk-up external panels, even with the engine off. Under the hood sits a full 3D **OM 656** inline-6 diesel engine bay (block, common-rail lines, turbo, intercooler, snorkel duct, radiator fan, dual 24V batteries).
+- **Five paint zones** (`bodywork`, `fenders`, `bumpers`, `rack`, `rims`), emissive optics (`slot = 6` headlights/fog/roof work/BA06 taillights & reversing light, `slot = 7` roof beacon & fender turn pods), swinging recovery shackles, walkable hulls (`.walk.toml`) and 2-level coarse LODs (`.coarse`).
 
 ### Install once
 
-Subscribe in [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) or manually extract the entire `dq_g350d_45` folder (14 files) into `%APPDATA%\Dirt Town\<your account>\mods` with the game closed. Check `mods\dq_g350d_45\mod.toml` is one level below `mods`. Enable the **G 350 d | Station Wagon 4.5 Pack** in Mods and look for the four G 350 d entries at the station. Do not keep local and Workshop copies enabled together. No extra loader, DLL or other mod required. Separate economy mods can affect the price.
+Subscribe in [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) or manually extract the entire `dq_g350d_45` folder (32 files) into `%APPDATA%\Dirt Town\<your account>\mods` with the game closed. Check `mods\dq_g350d_45\mod.toml` is one level below `mods`. Enable **G 350 d | Station Wagon 4.5 Pack** in Mods and pick any of the five entries at the station. Do not keep local and Workshop copies enabled together. No extra loader, DLL or other mod required. Separate economy mods can affect the price.
 
 | Default | Action |
 | --- | --- |
-| W / S · A / D | Drive · steer |
-| Space · P | Brake · toggle parking brake |
-| T | Couple / release the rear hitch |
-| R / F | Reel in / pay out from the seat |
+| W / S · A / D · Space · P | Drive · steer · brake · parking brake |
+| 1 – 4 | 4-range transfer case (Crawl / Low / Mid / High) |
+| T · X / Z (PgUp/PgDn on Crane) | Couple / release hitch · trailer hydraulic outlet |
+| R / F · M · B | Front winch · dual-tone horn · roof warning beacon |
+| O · H · V · G | Open / close hood · left door · right door · rear door / tool locker (also on foot) |
+| X / Z · ←/→ · ↑/↓ · L/J · I/K · U | Recovery Crane: outriggers · slew · boom · telescope · hook · hook load readout |
 
-**HQ:** obtain the stock trailer separately. Line up the pin below the spare with the drawbar eye, stop and press T. Raise the support leg before moving. Park on level ground and lower it before releasing. This mod does not add a second spawn menu.
+**HQ & trailers:** obtain the stock Forward Station separately. Line up the rear pin with the drawbar eye, stop and press `T`. Raise the support leg before moving. Use `X / Z` (`PageUp / PageDown` on Crane) to run hydraulic trailers such as the tipping trailer.
 
-**Recovery:** take the front hook on foot and use the prompt at a recovery eye or a standing tree. Reel from the seat or pick up the remote on the left front wing. On foot, use the trailer-jack control away from the trailer leg. The game's chain-stow action returns the line.
+**Recovery & crane:** take the front winch hook on foot and attach to a recovery eye or tree; reel with `R / F` or the wing-mounted remote. On the Recovery Crane, deploy outriggers (`X / Z`, or left valve station on foot) until the jack pads ground automatically, attach a chain to the crane hook, and press `U` to check hook load (auto-warning above `2.8 t`).
 
-**Save-Guard:** adding the vehicle does not edit your existing saves. Back up first. Before removal, stow the rope, detach the trailer, return the car to the station and save without a deployed car. Removing a deployed mod vehicle from an existing world is not verified. Co-op and heavy towing have not been independently stress-tested. Check `%APPDATA%\Dirt Town\<your account>\log` for `dq_g350d_sw45` if missing.
+**Save-Guard & verification:** adding or updating the pack preserves `dq_g350d_sw45` and all four previous vehicle IDs; `dirttown.exe` keeps saved vehicles in place when state slots expand. Back up saves before updating. Before removal, stow lines/chains, detach trailers, return all five vehicles to the station and save. Verified live on Dirt Town `0.2.0` (rev 7 loaded with all 5 station entries, audio, zero validator/binding warnings, clean exit and Save-Guard `34/34` SHA-256) plus full offline geometry/kinematics/Lupa unit tests (`7/7` suites, `32/32` SIMD-independent deterministic files). In-world driving under load, live physical crane lifting, opening an old save in-world and 2-player co-op door sync were **not** run interactively in multiplayer — door sync relies on native replicated `[[value]]` state.
 
 ### Build & credits
 
-The [real Station Wagon 4.5](https://media.mercedes-benz.com/en/article/3e16e7bc-b8fd-4f34-8fe0-940e703b8588) is a reinforced G 350 d; 4.5 denotes the gross weight in tonnes. Vehicle settings are gameplay choices, not a manufacturer specification. Unofficial fan project; not affiliated with Mercedes-Benz AG or Skyturns. AI-assisted design and Python code by Bob (GPT-6.3 Astra) under druidqwerty's direction. Original geometry from a reference photo. No extracted game assets. [Mercedes-Benz rear view](https://ggb.mercedes-benz.com/fileadmin/user_upload/content/Basisfahrzeug_BR464/01_Station-Wagen/BG_G_BA06_CGI_04.jpg) consulted for lamp layout. Public Workshop examples consulted for conventions: 3855784152, 3860290773, 3857075806, 3855990594 and [RAM 1500 TRX Tracked](https://steamcommunity.com/sharedfiles/filedetails/?id=3856264517). The track meshes and animation controller were written for this mod, with no donor files or runtime dependencies. Gallery pictures are Blender renders; the game adds its own winch housing, hook and remote.
+The [real Station Wagon 4.5](https://media.mercedes-benz.com/en/article/3e16e7bc-b8fd-4f34-8fe0-940e703b8588) is a reinforced G 350 d; 4.5 denotes the gross weight in tonnes. Vehicle settings are gameplay choices, not a manufacturer specification. Unofficial fan project; not affiliated with Mercedes-Benz AG or Skyturns. AI-assisted design and Python/Luau code by Bob (Gemini 4 Neon / GPT-6.3 Astra) under druidqwerty's direction. Original geometry from a reference photo and [Mercedes-Benz BA06 rear view](https://ggb.mercedes-benz.com/fileadmin/user_upload/content/Basisfahrzeug_BR464/01_Station-Wagen/BG_G_BA06_CGI_04.jpg). No extracted game assets or runtime dependencies. Gallery pictures are Blender 5.3 Cycles renders; the game adds its own winch housing, hook and remote.
 
-Python 3.10 with pip, NumPy 1.26.2 and Lupa 2.8: `python tools/build.py`, `python tools/check.py`, `python tools/check_load.py`, `python tools/test_crawler.py`, `python tools/check_skid.py`, then `python tools/package_mod.py`. Optional: Blender 5.3 runs `tools/preview.py` to inspect the packed mesh. The MIT license covers original contributions; trademark rights are not granted.
+Python 3.10 with NumPy 1.26.2 and Lupa 2.8: `python -W error tools/check_load.py`, `tools/test_cab_doors.py`, `tools/test_crane.py`, `tools/test_crawler.py`, `tools/build.py`, `tools/check.py`, `tools/check_skid.py`, `tools/package_mod.py`. Optional: Blender 5.3 runs `tools/preview.py` and `tools/cover.py`. The MIT license covers original contributions; trademark rights are not granted.
 
 Copyright © 2026 druidqwerty. MIT.
 
 ## Русский
 
-Перевезите мобильный штаб HQ к следующему участку работ. У G 350 d четыре места, полный привод, девятиступенчатый автомат и передняя лебёдка на 54 кН с тросом 30 м. Кузов можно перекрасить. На крыше — экспедиционный багажник с запаской, вторая запаска — на задней двери.
+Перевозите мобильный штаб HQ к новому участку работ, эвакуируйте застрявшую технику и управляйте машиной из детального салона W464 от первого лица. Все пять версий сохраняют переднюю лебёдку на 54 кН с тросом 30 м и заднюю сцепку на штатной высоте (`0,595 м`) под Forward Station, обычный прицеп и прицеп для тюков — теперь с рабочим задним гидровыходом для самосвальных прицепов, рабочим шноркелем, 4-ступенчатой раздаткой, пятью зонами покраски и собственными звуками клаксона и ручника.
 
-**На станции четыре машины.** У всех одинаковое управление, сцепка для HQ, передняя лебёдка, звук дизеля с плавной реакцией на нагрузку и горизонтальные фонари W464. В бампере справа — рабочий свет заднего хода, слева — декоративная красная противотуманка.
+**На станции пять машин.** Все четыре прежних ID сохранены для совместимости сейвов, добавлена пятая спецверсия (`dq_g350d_crane`):
 
 | Машина | Отличия |
 | --- | --- |
-| Station Wagon 4.5 | Базовый 4×4: наклонная защита снизу, короткая первая передача и шины 900 мм. Прежний идентификатор сохранён. |
-| High Trail | Лифтованный 4×4, кузов на 17 см выше обновлённой базы, широкая колея, шины 1030 мм. |
-| Snowcat | Четыре гусеничных модуля по 37 подвижных траков. Физика опирается на широкие колёса низкого давления. Передние тележки поворачиваются в движении и сохраняют угол при остановке. Разворота на месте нет. |
-| Expedition | 6×6 с тремя ведущими мостами и задней балансирной тележкой. Кузов длиннее на 1,18 м. |
+| Station Wagon 4.5 | Компактный 4×4: наклонная защита, короткая первая передача, шины 900 мм, рация 24 В и шильдик 4.5 t в салоне. Прежний ID (`dq_station_wagon45`). |
+| High Trail | Лифтованный 4×4 (+17 см над базой), широкая колея, шины 1030 мм, видимые тяги мостов, креномер и блок тумблеров. |
+| Snowcat | Четыре гусеничных модуля по 37 подвижных траков на широких опорах низкого давления, плюс визуальная пробуксовка лент в грязи/снегу. Рулится как автомобиль. |
+| Expedition 6×6 | Три ведущих моста, задний балансир (±7°), рама +1,18 м, задняя лестница на багажник, панель CTIS и расширенная сцепка (`screener`, `wheeled_crusher`). |
+| 6×6 Recovery Crane | Двухдверное шасси-кэб с рабочим гидравлическим КМУ (поворот, стрела, телескоп, свободный крюк и телеметрия груза `2,8 т`), телескопическими аутригерами и домкратами, бортовой платформой `[deck]`, инструментальным ящиком, лебёдкой и сцепкой HQ (`screener`, `wheeled_crusher`). |
 
-Ящики, боковые отсеки и доски на крыше декоративные. Три дополнительные версии — авторские переделки для бездорожья, а не заводские комплектации.
+### Салон, открываемые панели и механики движка
 
-**Установка:** подпишитесь в [Мастерской Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) или при закрытой игре распакуйте папку `dq_g350d_45` целиком в `%APPDATA%\Dirt Town\<ваш аккаунт>\mods`. Нужны все 14 файлов. Не включайте две копии одновременно. В меню «Моды» включите **G 350 d | Station Wagon 4.5 Pack** и выберите одну из четырёх машин на станции. Загрузчик и сторонние моды не требуются. Если установлен Mod Economy, он может назначить цену.
+- **Интерьер W464 от первого лица** во всех 5 машинах: утилитарная торпедо, поручень пассажира, круглые дефлекторы, 3 кнопки блокировок, живые стрелки спидометра и тахометра (`cab.luau`), живые педали газа и тормоза, рычаг 9G-Tronic с анимацией правой руки водителя, 3 настоящих отражающих зеркала (`slot = 11`), рабочие дворники, качающийся брелок зажигания и ремни на стойках, а также контрольные лампы ручника и маяка.
+- **Открывающиеся капот, передние двери и задняя дверь (боковой ящик на кране):** плавно открываются и из кабины (`O / H / V / G`), и пешком снаружи через внешние панели — даже с заглушённым двигателем. Под капотом собран полный 3D моторный отсек рядного дизеля **OM 656** (блок, рампа Common Rail, турбина, интеркулер, подвод шноркеля, вентилятор радиатора, два АКБ 24 В).
+- **Пять зон покраски** (`bodywork`, `fenders`, `bumpers`, `rack`, `rims`), светящаяся оптика (`slot = 6` фары, ПТФ, люстры на крыше, фонари BA06 и задний ход; `slot = 7` маяк на крыше и поворотники на крыльях), качающиеся буксирные проушины, проходимые поверхности (`.walk.toml`) и 2-уровневый LOD (`.coarse`).
+
+### Установка
+
+Подпишитесь в [Мастерской Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) или при закрытой игре распакуйте папку `dq_g350d_45` целиком (32 файла) в `%APPDATA%\Dirt Town\<ваш аккаунт>\mods`. Не включайте одновременно локальную и Workshop-копии. В меню «Моды» включите **G 350 d | Station Wagon 4.5 Pack** и выберите любую из пяти машин на станции. Загрузчик и сторонние моды не требуются. Если установлен Mod Economy, он может назначить цену.
 
 | Клавиши | Действие |
 | --- | --- |
-| W / S · A / D | Движение · поворот |
-| Пробел · P | Тормоз · ручник |
-| T | Сцепить или отцепить прицеп |
-| R / F | Смотать или выдать трос из кабины |
+| W / S · A / D · Пробел · P | Движение · поворот · тормоз · ручник |
+| 1 – 4 | 4-ступенчатая раздаточная коробка (пониженные/повышенная) |
+| T · X / Z (PgUp/PgDn на кране) | Сцепка прицепа / HQ · задний гидровыход прицепа |
+| R / F · M · B | Передняя лебёдка · двухтональный клаксон · проблесковый маяк |
+| O · H · V · G | Капот · левая дверь · правая дверь · задняя дверь / ящик (также пешком снаружи) |
+| X / Z · ←/→ · ↑/↓ · L/J · I/K · U | КМУ крана: аутригеры · поворот · стрела · телескоп · крюк · датчик груза |
 
-**HQ:** возьмите штатный штаб отдельно. Совместите палец под запаской с проушиной дышла, остановитесь и нажмите T. Поднимите опору перед движением. Для отцепления остановитесь на ровной площадке и опустите опору. Также подходят обычный прицеп и прицеп для тюков. Меню выдачи техники остаётся штатным.
+**Save-Guard и проверки:** обновление сохраняет ID пакета `dq_g350d_sw45` и все четыре прежних ID; загрузчик `dirttown.exe` штатно переносит машины из старых сейвов при добавлении слотов состояния. Перед обновлением сделайте резервную копию. Перед удалением уберите тросы/цепи, отцепите прицепы, верните все машины на станцию и сохранитесь. Проверено в Dirt Town `0.2.0` (загрузка ревизии 7, все 5 машин на станции, аудио, ноль предупреждений валидатора и биндов, код выхода `0`, Save-Guard `34/34`) и полным оффлайн-набором (`7/7` тестов Lupa/геометрии/клиренса, `32/32` байт-идентичных файла без SIMD). Живая езда под нагрузкой, подъём тяжёлого груза краном в мире, ручной запуск старого сейва в игре и живой 2-игровой кооператив по дверям отдельно **не** прогонялись (синхронизация дверей построена на нативном реплицируемом `[[value]]`).
 
-**Лебёдка:** пешком возьмите крюк на бампере. Закрепите его по подсказке на проушине или стволе дерева. Управляйте из кабины или возьмите пульт на левом переднем крыле. Пешком для пульта действует управление опорой прицепа — отойдите от опоры. Для возврата троса используйте команду уборки цепи.
-
-**Save-Guard:** добавление мода не изменяет существующие сохранения. Сначала сделайте резервную копию. Перед удалением уберите трос, отцепите прицеп, верните автомобиль на станцию и сохранитесь без машины на карте. Удаление при оставленной в мире машине не проверено. Кооператив и буксировка под предельной нагрузкой отдельно не испытывались. Если машины нет, поищите `dq_g350d_sw45` в `%APPDATA%\Dirt Town\<ваш аккаунт>\log`.
-
-Неофициальный проект. Геометрия создана с нуля по фотографии; код подготовлен с помощью ИИ (Боб, GPT-6.3 Astra) под руководством druidqwerty. Иллюстрации — рендеры модели, а корпус лебёдки, крюк и пульт дополнительно отрисовывает игра. Параметры адаптированы для игры. Права на товарные знаки принадлежат владельцам.
+Неофициальный проект. Геометрия создана с нуля по фотографии; код подготовлен с помощью ИИ (Боб, Gemini 4 Neon / GPT-6.3 Astra) под руководством druidqwerty. Иллюстрации — рендеры Blender 5.3; корпус лебёдки, крюк и пульт дополнительно отрисовывает игра. Права на товарные знаки принадлежат владельцам.
 
 © 2026 druidqwerty. Лицензия MIT.

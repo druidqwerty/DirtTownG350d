@@ -83,7 +83,7 @@ class Geometry(unittest.TestCase):
 
 
 MOCK = '''
-local s = {running=true, held=false, calls=0, load=0, fwd=0, left=0, yaw=0}
+local s = {running=true, held=false, calls=0, load=0, fwd=0, left=0, yaw=0, thr=0.8, brk=false}
 local poses, parts = {}, {}
 local function vec(x,y,z) return {x=x,y=y,z=z} end
 vector = {create=vec, dot=function(a,b) return a.x*b.x + a.y*b.y + a.z*b.z end}
@@ -103,7 +103,8 @@ machine = {
         return {load=function(self,a) assert(a>=0 and a<=1); s.calls=s.calls+1; s.load=a end}
     end,
     running=function() return s.running end, stream_held=function() return s.held end,
-    drive_load=function() return .7 end, throttle=function() return .8 end,
+    drive_load=function() return .7 end, throttle=function() return s.thr end,
+    braking=function() return s.brk end,
     rpm=function() return 2100 end, forward_speed=function() return s.fwd end,
     is_copy=function() return false end
 }
@@ -133,6 +134,7 @@ class Animation(unittest.TestCase):
 
     def test_wrap_and_reverse(self):
         s, p, tick = self.rig()
+        s.thr = 0.0
         s.fwd = c.PITCH * .75
         tick(.1)
         self.assertGreater(s.load, 0)
@@ -155,8 +157,24 @@ class Animation(unittest.TestCase):
         self.assertEqual(s.calls, 6)
         self.assertAlmostEqual(p.pod_fr_run3.z, -.925*c.PITCH)
 
+    def test_wheelspin_creep(self):
+        s, p, tick = self.rig()
+        # Stationary under throttle in mud/snow: tracks visually creep forward.
+        s.fwd = 0.0
+        s.thr = 0.85
+        s.brk = False
+        tick(.05)
+        self.assertLess(p.pod_fr_run3.z, -0.04)
+        self.assertGreater(p.pod_fr_wheel0, 10.0)
+        # While braking, wheelspin stops cleanly.
+        before = p.pod_fr_run3.z
+        s.brk = True
+        tick(.05)
+        self.assertAlmostEqual(p.pod_fr_run3.z, before)
+
     def test_every_shoe_continuous_at_wrap(self):
         s, p, tick = self.rig()
+        s.thr = 0.0
         runs = c._runs()
         # Compare every actual mesh vertex across the cyclic permutation, not
         # just mathematical pitch points. Includes straight-to-arc handoffs.
@@ -181,6 +199,7 @@ class Animation(unittest.TestCase):
         # Sweep the actual engine poses for a full pitch. Rotation of the
         # idlers must not send a grouser through the ground at bottom dead centre.
         s, p, tick = self.rig()
+        s.thr = 0.0
         s.fwd = c.PITCH
         segments = []
         for j, run in enumerate(c._runs()):
