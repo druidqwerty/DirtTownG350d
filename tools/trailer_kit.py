@@ -125,10 +125,10 @@ def build_trailer_model(m: Model, spec, wheel_fn) -> Model:
     for rx in (-0.94, -0.26, 0.26, 0.94):
         b(STEEL, (rx, 0.80, -2.28), (0.055, 0.11, 0.11), 0.008)
         cyl(ALLOY, (rx, 0.80, -2.28), X, 0.022, 0.095, 12, 0.003)
-    prev_off = m.offset.copy()
-    m.offset = np.array([0.0, -0.14, 0.05])
-    taillights.add_lights(m)
-    m.offset = prev_off
+    # Bridge the 60 mm gap from the frame rails to the fixed rear light beam.
+    for s in (-1, 1):
+        b(GRAPHITE, (s * 0.46, 0.785, -2.211), (0.096, 0.156, 0.108), 0.009)
+    taillights.add_lights(m, trailer=True)
     # Hydraulic ramp cylinder lower brackets mounted high on dovetail side rail [+-0.96, 0.96, -1.72] (stays strictly ABOVE dovetail!)
     for side, s in (('l', 1.0), ('r', -1.0)):
         cbase = np.array([s * 0.96, 0.96, -1.72])
@@ -382,11 +382,10 @@ def trailer_vehicle(spec) -> dict:
             {
                 'part': 'body',
                 'kind': kind,
-                'at': [round(x, 6), round(y - 0.14, 6), round(z + 0.05, 6)],
+                'at': [round(float(v), 6) for v in (x, y, z)],
                 'aim': [0.0, -0.08, -1.0],
             }
-            for kind, (x, y, z) in taillights.lamp_points()
-            if kind == 'tail'
+            for kind, (x, y, z) in taillights.lamp_points(trailer=True)
         ] + [
             {'part': 'body', 'kind': 'marker', 'at': [1.09, 1.025, 1.72], 'aim': [1.0, 0.0, 0.0]},
             {'part': 'body', 'kind': 'marker', 'at': [-1.09, 1.025, 1.72], 'aim': [-1.0, 0.0, 0.0]},

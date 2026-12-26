@@ -136,18 +136,41 @@ def _bumper_light(m, side):
         _flute(m, side * x + 8*i, y, d + 11, 3, 20 - .4*i*i, opt(bevel), opt(prism))
 
 
-def add_lights(m):
-    """Add the two upper clusters and two bumper lamps to the bare body."""
+# Trailer: all four lenses share one beam (rear face Z = -2.350).
+# Shift each mould from its station wagon datum, keeping the seals 5 mm inside.
+TRAILER_COMBINATION = (-0.044, -0.200, -0.075)
+TRAILER_AUXILIARY = (-0.265, 0.019, 0.014)
+
+
+def _offset(delta, side):
+    x, y, z = delta
+    return np.array([side * x, y, z])
+
+
+def add_lights(m, *, trailer=False):
+    """Keep the housings and emitters on the same body, not the bed or ramps."""
     m.active = 'body'
+    base = m.offset
     for side in (1, -1):
+        if trailer:
+            m.offset = base + _offset(TRAILER_COMBINATION, side)
         _combination(m, side)
+        if trailer:
+            m.offset = base + _offset(TRAILER_AUXILIARY, side)
         _bumper_light(m, side)
+    m.offset = base
 
 
-def lamp_points():
+def lamp_points(*, trailer=False):
     """Dirt Town [[lamp]] emitters just outside the respective lenses.
     The red bumper fog lens is passive, not a second reversing or tail light.
     """
-    return [('tail', (side * (_UPPER_X - 44) / 1000, _UPPER_Y / 1000, -2.320))
-            for side in (1, -1)] + [
-        ('backup', (-_LOWER_X / 1000, _LOWER_Y / 1000, -(_BUMPER + 15) / 1000))]
+    lights = []
+    for side in (1, -1):
+        at = (side * (_UPPER_X - 44) / 1000, _UPPER_Y / 1000, -2.320)
+        if trailer:
+            at = tuple(at + _offset(TRAILER_COMBINATION, side))
+        lights.append(('tail', at))
+    if not trailer:  # Only the powered units have a reversing circuit.
+        lights.append(('backup', (-_LOWER_X / 1000, _LOWER_Y / 1000, -(_BUMPER + 15) / 1000)))
+    return lights

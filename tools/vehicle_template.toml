@@ -98,7 +98,11 @@ hands = [{part = "steering", mark = "grip_l"}, {part = "steering", mark = "grip_
 feet = [{part = "cab_pedal_brake", mark = "pad"}, {part = "cab_pedal_throttle", mark = "pad"}]
 
 [driver.rim]
-wheel_ratio = 5.3
+# Compact cab: keep both grips on their own side (34° road lock × 1.55 = 52.7°).
+# This is the visual rim only. Do not reduce road_drive.steer_max_deg.
+wheel_ratio = 1.55
+hand_lift_over = 0.018
+hand_lift_under = 0.012
 
 [[passenger_seat]]
 body = "frame"

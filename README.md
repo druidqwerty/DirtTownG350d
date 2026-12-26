@@ -2,15 +2,17 @@
 
 [![LrgPP on Boosty](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/8c3ca38cad249433101996da44c5ddcf8cc463c0/docs/banner.png)](https://boosty.to/lrgpp)
 
-**v1.3.0 · Dirt Town 0.2.0 · Format 2** — [Русский](#русский) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) · [Release ZIP](https://github.com/druidqwerty/DirtTownG350d/releases/tag/v1.3.0)
+**v1.3.1 · Dirt Town 0.2.0 · Format 2** — [Русский](#русский) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) · [Release ZIP](https://github.com/druidqwerty/DirtTownG350d/releases/tag/v1.3.1)
 
-![Eight G 350 d units — Blender renders](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/v1.3.0/preview/fleet.jpg)
+![Eight G 350 d units — Blender renders](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/v1.3.1/preview/fleet.jpg)
 
 ## English
 
 Move the game's own mobile HQ, haul and sell bulk soil, clear roads and grade pads, recover stuck machinery, or transport equipment on a matching hydraulic ramp trailer — all from a detailed first-person W464 cabin. Every truck preserves its rear pin at stock height (`0.595 m`) with a rear hydraulic outlet (`outlets`) that powers tipping trailers and the new Expedition Ramp Trailer directly, plus a working snorkel, 4-range transfer case, live articulating solid axles, spinning driveshafts, walking 6×6 tandem beams, five independent paint zones, and custom procedural diesel-site acoustics (horn, handbrake, hydraulic flow/relief, chassis jolts and dump-bed plate sound).
 
-**Eight units at the station (7 vehicles + 1 trailer).** All five existing vehicle IDs stay unchanged for save compatibility, joined by three new working units (`dq_g350d_tipper`, `dq_g350d_plow`, `dq_g350d_trailer`):
+**1.3.1:** The Heavy Tipper’s rear lights now sit in bolted housings on the stationary frame. All four trailer lenses sit on the rear beam. We lowered the driver's pose anchor and shortened the steering wheel animation in all seven cabs to keep the arms below the road view. The camera, steering response and turning radius are unchanged.
+
+**Eight units at the station (7 vehicles + 1 trailer):**
 
 | Model | What changes |
 | --- | --- |
@@ -44,7 +46,9 @@ Subscribe in [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails
 | ↑ / ↓ (also left panel on foot) | Heavy Tipper: raise / lower 4-stage dump bed |
 | ↑/↓ · ←/→ · L/J · N · U | Utility Plow: blade lift · angle · tilt · float valve · square blade (+ native Grade Hold) |
 
-**Save-Guard & verification:** updating preserves `dq_g350d_sw45` and all five previous vehicle IDs intact. Back up saves before updating. Before removal, stow lines/chains, detach trailers, return all 8 units to the station and save. Verified live on Dirt Town `0.2.0` (`rev 8` loaded with all 7 vehicles + 1 trailer listed at station, all 7 audio toolsets loaded, 0 validator/rig/binding warnings, `exit: code 0`, Save-Guard `34/34` SHA-256) plus `7/7` offline test suites (`check_load`, `test_cab_doors`, `test_crane`, `test_crawler`, `test_v130`, `check`, `check_skid`), `54/54` SIMD-independent deterministic build and visual QA of all 8 Blender 5.3 renders. Interactive in-world driving, soil dumping, grading under load, trailer hauling and 2-player co-op door sync were **not** run interactively in multiplayer — door sync relies on native replicated `[[value]]` state.
+**Save-Guard:** Compatible with existing saves. The package ID `dq_g350d_sw45` and all eight item IDs are unchanged. Back up before updating. Before removal, stow lines and chains, detach trailers, return all units to the station and save.
+
+**Verification:** Dirt Town 0.2.0 loaded revision 9, listed all eight units at the station and exited normally. Save-Guard matched 34/34 files. Seven offline suites passed, including mounting checks on 32 rear lights and 121 steering positions per cab. All 54 files matched on rebuild. The steering check covers grip geometry, not the game's arm animation. Driving, loaded equipment and co-op were not tested in-world.
 
 ### Build & credits
 
@@ -58,7 +62,9 @@ Copyright © 2026 druidqwerty. MIT.
 
 Перевозите мобильный штаб HQ, возите и продавайте сыпучий грунт самосвалом, чистите дороги и выравнивайте площадки отвалом с авто-грейдированием, эвакуируйте застрявшую технику краном или перевозите машины на собственном прицепе-трале с гидравлическими рампами — и всё это из детального салона W464 от первого лица. Все машины сохраняют сцепку на штатной высоте (`0,595 м`) с рабочим задним гидровыходом (питает самосвальные прицепы и новый прицеп-трал), рабочий шноркель, 4-ступенчатую раздатку, живые мосты, вращающиеся карданы, балансиры тележек, 5 зон покраски и процедурную озвучку (клаксон, ручник, гидросистема, удары подвески и звук кузова).
 
-**На станции восемь позиций (7 машин + 1 прицеп).** Все пять прежних ID сохранены для совместимости сейвов, добавлены три новые рабочие единицы (`dq_g350d_tipper`, `dq_g350d_plow`, `dq_g350d_trailer`):
+**1.3.1:** Задние фонари самосвала теперь стоят в корпусах с болтовым креплением на неподвижной раме. Все четыре фонаря трала установлены на задней балке. На семи машинах опустили точку посадки водителя и уменьшили ход руля в салоне, чтобы при поворотах руки не заслоняли дорогу. Положение камеры, управляемость и радиус разворота не менялись.
+
+**На станции восемь позиций (7 машин + 1 прицеп):**
 
 | Машина | Отличия |
 | --- | --- |
@@ -92,7 +98,9 @@ Copyright © 2026 druidqwerty. MIT.
 | ↑ / ↓ (также левый пульт пешком) | Самосвал 6×6: подъём / опускание кузова |
 | ↑/↓ · ←/→ · L/J · N · U | Отвал 4×4: подъём · поворот · перекос · плавающий режим · выровнять отвал (+ штатный Grade Hold) |
 
-**Save-Guard и проверки:** обновление сохраняет ID пакета `dq_g350d_sw45` и все пять прежних ID машин без изменений. Перед обновлением сделайте резервную копию. Перед удалением уберите тросы/цепи, отцепите прицепы, верните все 8 единиц на станцию и сохранитесь. Проверено в живом Dirt Town `0.2.0` (`rev 8`, загружены все 7 машин + 1 прицеп на станции, все 7 наборов озвучки, `0` предупреждений валидатора/рига/биндов, `exit: code 0`, Save-Guard `34/34`), полным набором из `7/7` оффлайн-тестов (`check_load`, `test_cab_doors`, `test_crane`, `test_crawler`, `test_v130`, `check`, `check_skid`), `54/54` побайтовой проверкой без SIMD и визуальным QA всех 8 рендеров Blender 5.3. Интерактивная езда в мире, выгрузка грунта, планировка отвалом под нагрузкой, буксировка трала и живой 2-игровой кооператив по дверям отдельно **не** прогонялись (синхронизация дверей построена на нативном реплицируемом `[[value]]`).
+**Save-Guard:** мод совместим с существующими сохранениями. ID пакета `dq_g350d_sw45` и всех восьми позиций прежние. Перед обновлением сделайте резервную копию. Перед удалением уберите тросы и цепи, отцепите прицепы, верните технику на станцию и сохранитесь.
+
+**Проверки:** Dirt Town 0.2.0 загрузила ревизию 9, зарегистрировала все восемь позиций на станции и завершилась штатно. Save-Guard: 34/34 файла без изменений. Пройдено семь наборов тестов, включая проверку креплений 32 задних фонарей и 121 положения руля в каждой кабине. При повторной сборке совпали все 54 файла. Проверены траектории точек хвата, а не игровая анимация рук. Заезд, работа под нагрузкой и кооператив в игровом мире не проверялись.
 
 Неофициальный проект. Геометрия создана с нуля по фотографии; код подготовлен с помощью ИИ (Боб, Gemini 4 Neon / GPT-6.3 Astra) под руководством druidqwerty. Иллюстрации — рендеры Blender 5.3; корпус лебёдки, крюк, пульт и гибкие шланги дополнительно отрисовывает игра. Права на товарные знаки принадлежат владельцам.
 

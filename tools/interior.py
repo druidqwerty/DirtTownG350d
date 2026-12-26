@@ -637,7 +637,10 @@ def add_interior(m, spec):
             ('seat_rr', -0.434, -0.792, 1),
         ])
     for sname, sx, sz, bside in seat_specs:
-        m.part(sname, (sx, 0.875, sz), 'body')
+        # Drive_Truck is rooted at the pedestal, not the cushion surface.
+        # Keep the upholstery in body coordinates and lower only the driver's rig.
+        anchor_y = 0.726 if sname == 'driver_seat' else 0.875
+        m.part(sname, (sx, anchor_y, sz), 'body')
         _seat_geometry(m, sx, sz, bside)
 
     # --- 9. 3-spoke steering wheel ('steering') ---

@@ -3,7 +3,7 @@ visibility=public
 description=[url=https://boosty.to/lrgpp][img]https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/8c3ca38cad249433101996da44c5ddcf8cc463c0/docs/banner.png[/img][/url]
 description=Free and open source. The code is written by an AI; the direction, the testing and the time are mine. If the mod made your game better: [url=https://boosty.to/lrgpp]support on Boosty[/url].
 description=
-description=[h1]Eight G-Class units for one job site · v1.3.0[/h1]
+description=[h1]Eight G-Class units for one job site · v1.3.1[/h1]
 description=Tow the mobile HQ, haul and sell bulk soil, clear snow and grade pads, recover stuck rigs with a 6×6 crane, or load machinery onto a matching hydraulic ramp trailer. Every truck includes a stock-height HQ hitch with rear hydraulic outlet, working snorkel, 4-range transfer case, live solid axles, spinning driveshafts, 5 paint zones, night optics and procedural audio (horn, handbrake, hydraulics, jolts & dump-bed sound).
 description=[list]
 description=[*][b]Station Wagon 4.5[/b] — compact 4×4 with sloping skid, shorter first gear, 900 mm tyres, 30 m / 54 kN front winch and 24V dash radio. Original ID preserved.
@@ -22,10 +22,11 @@ description=
 description=[h2]Controls[/h2]
 description=[b]T[/b] hitch · [b]1–4[/b] transfer case · [b]X / Z[/b] ([b]PgUp/PgDn[/b] on Crane) rear hydraulic outlet (runs Ramp Trailer / tipping trailers) · [b]R / F[/b] front winch · [b]M[/b] horn · [b]B[/b] beacon · [b]O / H / V / G[/b] hood & doors. Crane: [b]X / Z[/b] outriggers · [b]Arrows[/b] slew & boom · [b]L / J[/b] telescope · [b]I / K[/b] hook · [b]U[/b] load. Tipper: [b]Up / Down[/b] dump bed. Plow: [b]Arrows[/b] lift & angle · [b]L / J[/b] tilt · [b]N[/b] float · [b]U[/b] square blade (+ native Grade Hold).
 description=
-description=[h2]Install · v1.3.0[/h2]
+description=[h2]Install · v1.3.1[/h2]
 description=Subscribe once, enable the G 350 d pack in Mods and pick any of the 8 entries (7 vehicles + 1 trailer) at the station. Dirt Town 0.2.0, format 2. No extra loader or mod required. Do not enable a local copy alongside Workshop.
-description=[b]Save-Guard:[/b] All five previous vehicle IDs are preserved; back up saves before updating. Before removal, stow lines, detach trailers, return all 8 units to the station and save.
-description=Unofficial fan models. Gallery images are Blender 5.3 renders; the game adds its own winch housing, hook and flexible hoses. Live Dirt Town 0.2.0 rev 8 loading & offline unit/clearance tests verified; in-world driving, soil dumping, grading under load, trailer hauling and 2-player co-op door sync were not tested interactively in multiplayer.
+description=[b]1.3.1:[/b] The Heavy Tipper and Ramp Trailer now have properly mounted rear lights. Adjusted the driver’s seating position and steering animation in all seven cabs to keep arms out of the way. Steering response and turning radius are unchanged.
+description=[b]Save-Guard:[/b] Compatible with existing saves. All eight IDs are unchanged. Back up first. Before removal, stow lines, detach trailers, return all units to the station and save.
+description=Unofficial models. Gallery: Blender 5.3 renders. The game adds the winch, hook and hoses. Verified loading in Dirt Town 0.2.0 and checked grip paths offline. No in-world driving, work under load or co-op test for this patch.
 description=
 description=[b]My Dirt Town mods:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3862247526]Mod Economy[/url] (optional)
 description=[url=https://github.com/druidqwerty/DirtTownG350d]Source, manual install and release notes[/url]

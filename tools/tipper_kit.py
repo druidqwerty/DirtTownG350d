@@ -132,7 +132,13 @@ def _add_cab_roof_and_chassis(m: Model, dy: float, ext: float):
     z_rear = -ext
     b(BUMPERS, (0.0, 0.61 + dy, -2.275 + z_rear), (1.864, 0.215, 0.176), 0.032)
     b(STEEL, (0.0, 0.712 + dy, -2.285 + z_rear), (1.820, 0.030, 0.175), 0.009)
+    # Fixed light pockets: sink the BA06 gaskets 6 mm into the backing.
+    # Tie each pocket to the bumper step and the chassis rail, never the tipping bed.
     for s in (-1, 1):
+        b(BUMPERS, (s * 0.704, 0.820 + dy, -2.216 + z_rear), (0.372, 0.214, 0.120), 0.014)
+        b(GRAPHITE, (s * 0.516, 0.836 + dy, -2.201 + z_rear), (0.104, 0.248, 0.088), 0.009)
+        for x in (0.540, 0.868):
+            cyl(ZINC, (s * x, 0.840 + dy, -2.277 + z_rear), Z, 0.008, 0.010, 6)
         b(BUMPERS, (s * 0.899, 0.633 + dy, -2.264 + z_rear), (0.148, 0.245, 0.244), 0.023)
         b(GRAPHITE, (s * 0.35, 0.55 + dy, -2.341 + z_rear), (0.103, 0.083, 0.094), 0.018)
         _tow_ring(m, 'tow_ring_back_l' if s == 1 else 'tow_ring_back_r',

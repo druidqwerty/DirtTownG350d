@@ -24,7 +24,7 @@ def table(name):
     return tomllib.loads((MOD / name).read_text('utf8'))
 
 
-def decode(buf, expected_slots=VALID_SLOTS, require_mirrors=True):
+def decode(buf, expected_slots=VALID_SLOTS, require_mirrors=True, body_paint=None):
     assert len(buf) <= 16 * 1024 * 1024, f'DIGM exceeds 16 MB limit: {len(buf)}'
     tag, ver, nparts, ndraw, nv, ni = struct.unpack_from('<4s5I', buf)
     assert (tag, ver) == (b'DIGM', 4) and 0 < nparts <= 1024 and 0 < ndraw <= 2048
@@ -77,6 +77,8 @@ def decode(buf, expected_slots=VALID_SLOTS, require_mirrors=True):
         a, b, c = tri[:, :, :3].transpose(1, 0, 2)
         cross = np.cross(b - a, c - a)
         assert (np.sum(cross * tri[:, :, 3:].mean(1), axis=1) > 0).all(), (label, 'bad winding')
+        if body_paint is not None and label == 'body' and slot == 0:
+            body_paint.append(tri[:, :, :3] + pos[label])
         geo.setdefault(label, []).append(v[:, :3] + pos[label])
     assert used == ni and slots == expected_slots, f'Expected slots {expected_slots}, got {slots}'
     if require_mirrors:
@@ -246,6 +248,77 @@ def check():
         print(f'PASS geometric approach {baseline:.1f} -> {angle:.1f} deg, with 75 mm compression: {compressed:.1f} deg')
 
 
+def check_rear_mounts(spec, car, paint, main):
+    """Probe the actual fixed sheet metal, not just proximity to lens flutes."""
+    # Rays from behind along +Z. The nearest paint face must intersect the
+    # gasket within its depth: an air gap AND a buried lens are both failures.
+    faces = np.concatenate(paint) - [0, spec.lift, -spec.extension]
+    faces = faces[faces[:, :, 2].min(axis=1) < -2.24]
+    a, b, c = faces.transpose(1, 0, 2)
+    u, v = b - a, c - a
+    det = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
+    det[abs(det) < 1e-10] = np.inf
+    lamps = [l for l in car['lamp'] if l.get('kind') == 'tail']
+    assert len(lamps) == 2
+    body = main - [0, spec.lift, -spec.extension]
+    for s in (-1, 1):
+        # Independent measurements in the rear assembly frame (metres).
+        upper = (0.660, 0.640, 2.345) if spec.trailer else (0.704, 0.840, 2.270)
+        lower = (0.320, 0.640, 2.345) if spec.trailer else (0.585, 0.621, 2.359)
+        for (x, y, seal), width, height, depth in [(upper, .114, .037, .016), (lower, .045, .022, .0065)]:
+            for dx, dy in ((0, 0), (-width, height), (width, -height), (-width, -height), (width, height)):
+                px, py = s * (x + dx) - a[:, 0], y + dy - a[:, 1]
+                i = (px * v[:, 1] - py * v[:, 0]) / det
+                j = (py * u[:, 0] - px * u[:, 1]) / det
+                hits = (i >= -1e-6) & (j >= -1e-6) & (i + j <= 1.000001) & np.isfinite(det)
+                z = (a[:, 2] + i * u[:, 2] + j * v[:, 2])[hits]
+                assert len(z) and .001 < -z.min() - seal < depth, (spec.id, x, y, s, 'unseated or buried lens')
+            # The rear seal itself must be in this pocket, including the passive red fog lamp.
+            gasket = body[(abs(body[:, 2] + seal) < 1e-5) & (abs(body[:, 0] - s*x) < width + .04)
+                          & (abs(body[:, 1] - y) < height + .03)]
+            assert len(gasket) >= 16 and np.ptp(gasket[:, 0]) > width * 2, (spec.id, 'missing gasket')
+        lamp, = [l for l in lamps if s * l['at'][0] > 0]
+        assert lamp['part'] == 'body' and lamp['aim'][2] == -1
+        delta = main - lamp['at']
+        near = (abs(delta[:, 0]) < .018) & (abs(delta[:, 1]) < .023)
+        assert np.count_nonzero(near & (delta[:, 2] > .001) & (delta[:, 2] < .006)) >= 20
+    print('PASS four rear seals backed by fixed panels, both tail emitters on lenses')
+
+
+def check_steering(spec, car, parts, geo):
+    """Geometry guard for Drive_Truck. Not a simulation of the game's arm IK."""
+    driver, = car['driver']
+    seat, = car['seat']
+    eye = np.array(seat['eye'])
+    root = parts[driver['on']]
+    hub = parts['steering']
+    assert driver['clip'] == 'Drive_Truck'
+    assert np.allclose(eye - root, [0, .930, .084], atol=1e-5)
+    assert np.allclose(hub - root, [0, .518, .326], atol=1e-5)
+    cushion = geo['driver_seat'] - root
+    mid = cushion[(abs(cushion[:, 0]) < .16) & (cushion[:, 2] > .05)]
+    assert .165 < mid[:, 1].max() < .175, 'seat upholstery moved with pose root'
+    rim = driver['rim']
+    lock = car['road_drive'][0]['steer_max_deg']
+    assert lock == spec.steer and 40 <= lock * rim['wheel_ratio'] <= 55
+    lift = max(rim['hand_lift_over'], rim['hand_lift_under'])
+    assert 0 <= lift <= .020
+    # Sweep both exported hand targets, allowing a 90 mm hand envelope, the
+    # entire regrip lift and the seat spring at its lower travel limit.
+    axis = parts['steering_axis'] - hub
+    axis /= np.linalg.norm(axis)
+    angles = np.deg2rad(np.linspace(-lock, lock, 121) * rim['wheel_ratio'])[:, None]
+    for side, ref in zip((1, -1), driver['hands']):
+        assert ref['part'] == 'steering'
+        grip = parts['steering_' + ref['mark']] - hub
+        assert np.allclose(grip, [side * .175, 0, 0]) and abs(axis @ grip) < 1e-6
+        path = hub + grip * np.cos(angles) + np.cross(axis, grip) * np.sin(angles)
+        assert np.min(side * (path[:, 0] - eye[0])) > .100, 'crossed steering grip'
+        top = path[:, 1] + .090 + lift + seat['spring']['travel']
+        assert np.min(eye[1] - top) > .145, 'grip too high in front view'
+    print(f'PASS Drive_Truck: 121 steering positions, visual lock ±{lock * rim["wheel_ratio"]:.1f}°, road lock ±{lock}°')
+
+
 def verify_trailer(car, spec):
     model = car['model']
     rig = table(model['rig'])
@@ -257,7 +330,9 @@ def verify_trailer(car, spec):
     assert 'seat' not in car and 'engine' not in car and 'road_drive' not in car
 
     mesh_bytes = (MOD / model['file']).read_bytes()
-    parts, geo, paints = decode(mesh_bytes, expected_slots={0, 6, 7, 10}, require_mirrors=False)
+    paint = []
+    parts, geo, paints = decode(mesh_bytes, expected_slots={0, 6, 7, 10}, require_mirrors=False, body_paint=paint)
+    check_rear_mounts(spec, car, paint, geo['body'])
     assert paints == list(PAINTS) == list(model['paint'])
     check_walk(model['walk'], mesh_bytes, spec)
     check_coarse(model['coarse'], mesh_bytes)
@@ -345,7 +420,9 @@ def verify_vehicle(car, spec):
     print(f"PASS native diesel mix: {20 * math.log10(voice['gain']):.2f} dB gain, horn & park brake WAVs")
 
     mesh_bytes = (MOD / model['file']).read_bytes()
-    parts, geo, paints = decode(mesh_bytes)
+    paint = []
+    parts, geo, paints = decode(mesh_bytes, body_paint=paint)
+    check_rear_mounts(spec, car, paint, geo['body'])
     assert model['axes'] == ['left', 'up', 'forward']
     assert paints == list(PAINTS) == list(model['paint'])
     check_walk(model['walk'], mesh_bytes, spec)
@@ -511,7 +588,8 @@ def verify_vehicle(car, spec):
         assert front_ax['z'] - back_ax['z'] > w['radius'] * 2 + 0.12
     for box in frame['shape']:
         assert 0 < box['radius'] < min(box['box']) and box.get('ground', True)
-    assert np.allclose(parts['driver_seat'], [0.434, 0.875 + spec.lift, 0.103])
+    check_steering(spec, car, parts, geo)
+    assert np.allclose(parts['driver_seat'], [0.434, 0.726 + spec.lift, 0.103])
     assert np.isclose(seat['eye'][1], 1.656 + spec.lift)
     assert np.allclose(car['exhaust']['at'], [-0.655, 0.388 + spec.lift, -2.349 - spec.extension])
 
