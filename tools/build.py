@@ -10,7 +10,10 @@ import audio_synth
 import coarsegen
 import crane_kit
 import interior as interior_mod
+import plow_kit
 import taillights
+import tipper_kit
+import trailer_kit
 import walkgen
 
 m = Model()
@@ -81,10 +84,11 @@ def _tow_ring(name, piv, face_sign):
 def running_gear(spec):
     m.offset=Y*spec.lift
     ext=spec.extension
+    cab_only=bool(getattr(spec, 'crane', False) or getattr(spec, 'tipper', False))
     for s in (-1,1):
         b(ink,(s*.465,.473,-.22-ext/2),(.111,.151,3.78+ext),.013)
-        if spec.crane:
-            # 2-door cab step stops cleanly ahead of the outrigger crossbox (Z = -0.68).
+        if cab_only:
+            # 2-door cab step stops cleanly ahead of crane outriggers / tipper sub-frame.
             b(graphite,(s*.869,.5,.29),(.182,.064,1.02),.017)
             for i in range(3):
                 b(steel,(s*(.86+.038*i),.533,.29),(.012,.008,.98))
@@ -119,11 +123,19 @@ def running_gear(spec):
                 cyl(steel,pivot,X,.076,.157,16,.009)
         return
     r=spec.radius
+    dy=spec.lift
     for name,z in spec.axles:
-        shaft_start=-1.425 if name=='rear' and ext else 0
+        # Live articulating solid axle root part driven by [[rigid_axle]] in rig TOML.
+        axle_part='axle_'+name[0]
+        m.part(axle_part,(0,r,z),None)
         cyl(ink,(0,r,z),X,.068,spec.track-.10,14)
         cyl(graphite,(0,r,z),Z,.15,.225,16,.042)
-        cyl(ink,(0,r,(z+shaft_start)/2),Z,.042,abs(z-shaft_start),12)
+        cyl(steel,(0,r,z-.105 if name=='front' else z+.105),Z,.108,.030,14,.005)
+        for s in (-1,1):
+            x_perch=s*(spec.track/2-spec.width/2-.084)
+            cyl(graphite,(x_perch,r+.058,z),Y,.072,.024,12,.004)
+            cyl(steel,(s*(spec.track/2-.12),r,z),X,.145,.040,16,.005)
+        m.active='body'
         # Exposed solid-axle linkages on lifted / 6x6 variants: Panhard bar, radius arms & steering tie-rod.
         if spec.lift > .10:
             pan_x = spec.track/2 - spec.width/2 - .14
@@ -162,6 +174,39 @@ def running_gear(spec):
             m.scale_part(m.active, scale)
             m.active='body'
 
+    # Live spinning steel propeller shafts driven by [[driveshaft]] in rig TOML (drawn along local +Z).
+    def add_shaft(sname, parent_a, p_a, parent_b, p_b, len_tube, len_slip):
+        pa = np.asarray(p_a, dtype=float)
+        pb = np.asarray(p_b, dtype=float)
+        m.part(sname, pa, parent_a)
+        cyl(steel, pa + Z * (len_tube * 0.5), Z, 0.036, len_tube, 12, 0.004)
+        cyl(ink, pa + Z * 0.025, Z, 0.052, 0.050, 12, 0.005)
+        m.part(sname + '_pin', pb, parent_b)
+        cyl(graphite, pb + Z * (len_slip * 0.5), Z, 0.028, len_slip, 12, 0.003)
+        cyl(ink, pb + Z * 0.025, Z, 0.048, 0.046, 12, 0.004)
+        m.part(sname + '_in', pa, parent_a)
+        cyl(graphite, pa - Z * 0.015, Z, 0.060, 0.038, 12, 0.005)
+        m.part(sname + '_out', pb, parent_b)
+        cyl(graphite, pb - Z * 0.015, Z, 0.060, 0.038, 12, 0.005)
+        m.active = 'body'
+
+    add_shaft('shaft_f', 'body', (0.0, 0.44 + dy, 0.08), 'axle_f', (0.0, r + 0.02, 1.35), 0.82, 0.56)
+    rear_first_axle = 'axle_m' if ext else 'axle_r'
+    add_shaft('shaft_r', 'body', (0.0, 0.44 + dy, -0.18), rear_first_axle, (0.0, r + 0.02, -1.285), 0.70, 0.50)
+    if ext:
+        add_shaft('shaft_inter', 'axle_m', (0.0, r + 0.02, -1.565), 'axle_r', (0.0, r + 0.02, -1.425 - ext + 0.14), 0.58, 0.42)
+        # Live tandem walking balance beams driven by [[beam]] in rig TOML.
+        z_mid = -1.425 - ext * 0.5
+        for side, s in (('r', -1.0), ('l', 1.0)):
+            bpiv = np.array([s * 0.465, r + 0.02, z_mid])
+            m.part('bogie_' + side, bpiv, None)
+            b(graphite, bpiv, (0.068, 0.095, ext + 0.08), 0.012)
+            cyl(steel, bpiv, X, 0.062, 0.105, 14, 0.006)
+            cyl('b77732', bpiv, X, 0.036, 0.120, 12, 0.004)
+            for dz_end in (-ext * 0.5, ext * 0.5):
+                cyl(ink, bpiv + Z * dz_end, X, 0.045, 0.095, 12, 0.004)
+            m.active = 'body'
+
 
 def arch(s,z,spec):
     # Steep-sided, flat-crowned polyurethane flare (FENDERS paint zone), open underneath for the tyre.
@@ -191,10 +236,10 @@ def arch(s,z,spec):
 
 def shell(spec):
     ext=spec.extension
-    is_crane=spec.crane
+    cab_only=bool(getattr(spec, 'crane', False) or getattr(spec, 'tipper', False))
     # Underbody floor pan: lower front bay floor so OM 656 oil pan clears cleanly above Y = 0.65.
     b(black,(0,.535,1.42),(.878,.220,1.214),.022)
-    if is_crane:
+    if cab_only:
         # 2-door chassis-cab underbody floor pan stops at rear cab bulkhead (Z = -0.25).
         b(black,(0,.55,.29),(1.158,.255,1.12),.024)
     else:
@@ -208,8 +253,8 @@ def shell(spec):
     b(PAINT,(0,1.249,.801),(1.707,.124,.277),.025)
 
     for s in (-1,1):
-        # Wheel arches: front only on crane (tandem mudguards live on crane_kit.py).
-        for _,z in (spec.axles[:1] if is_crane else spec.axles):
+        # Wheel arches: front only on 2-door chassis-cabs (tandem mudguards live on crane_kit/tipper_kit).
+        for _,z in (spec.axles[:1] if cab_only else spec.axles):
             arch(s,z,spec)
         # Front wing outer side boxes flanking the open OM 656 engine bay (|X| = 0.595..0.855).
         b(PAINT,(s*.725,1.121,1.464),(.260,.273,1.245),.020)
@@ -225,10 +270,10 @@ def shell(spec):
         b(PAINT,(s*.836,1.241,1.430),(.074,.085,1.300),.009)
         b(black,(s*.877,1.088,1.430),(.034,.053,1.300),.009)
         b(steel,(s*.896,1.083,1.430),(.006,.008,1.280))
-        b(black,(s*.871,.56,.310 if is_crane else -.002),(.027,.04,1.08 if is_crane else 1.681))
+        b(black,(s*.871,.56,.310 if cab_only else -.002),(.027,.04,1.08 if cab_only else 1.681))
         b((BEACON, amber),(s*.887,1.178,1.114),(.023,.044,.072),.008)
 
-        if is_crane:
+        if cab_only:
             # 2-door cab cant rail sealing top of door_fl / door_fr up to cab roof.
             b(PAINT,(s*.819,1.934,.17),(.079,.075,.80),.012)
         else:
@@ -394,20 +439,22 @@ def front(spec):
         b(ink,(s*.435,.563,2.195),(.093,.092,.103),.014)
         _tow_ring('tow_ring_front_l' if s == 1 else 'tow_ring_front_r', (s*.435,.552,2.256), 1)
     # Fairlead side cheeks and roller bed only; Dirt Town owns the winch drum, hook & rope.
-    m.part('fairlead',mount)
-    for s in (-1,1):
-        b(graphite,mount+[s*.235,.013,-.097],(.135,.189,.134),.019)
-        b(black,mount+[s*.149,0,-.053],(.048,.171,.068),.014)
-        cyl(zinc,mount+[s*.124,0,-.015],Y,.015,.117,14,.004)
-        cyl(alloy,mount+[0,s*.047,-.032],X,.017,.267,18,.003)
-        for dy in (-.06,.06):cyl(steel,mount+[s*.146,dy,-.014],Z,.011,.016,6)
-    b('7a1621',mount+[0,.014,-.078],(.288,.137,.026),.009)
-    for i in range(-10,11):
-        tube('c32735',[mount+[i*.012,-.04,-.063],mount+[i*.012,.079,-.06]],.006,6)
-    m.active='body'
-    # Remote cradle sits on the driver's front wing.
-    b(black,(.869,1.151,1.245),(.035,.171,.112),.009)
-    b(steel,(.89,1.084,1.245),(.04,.025,.124))
+    # Utility Plow replaces the front winch bay with a heavy DIN hydraulic plow mounting plate.
+    if not getattr(spec, 'plow', False):
+        m.part('fairlead',mount)
+        for s in (-1,1):
+            b(graphite,mount+[s*.235,.013,-.097],(.135,.189,.134),.019)
+            b(black,mount+[s*.149,0,-.053],(.048,.171,.068),.014)
+            cyl(zinc,mount+[s*.124,0,-.015],Y,.015,.117,14,.004)
+            cyl(alloy,mount+[0,s*.047,-.032],X,.017,.267,18,.003)
+            for dy in (-.06,.06):cyl(steel,mount+[s*.146,dy,-.014],Z,.011,.016,6)
+        b('7a1621',mount+[0,.014,-.078],(.288,.137,.026),.009)
+        for i in range(-10,11):
+            tube('c32735',[mount+[i*.012,-.04,-.063],mount+[i*.012,.079,-.06]],.006,6)
+        m.active='body'
+        # Remote cradle sits on the driver's front wing.
+        b(black,(.869,1.151,1.245),(.035,.171,.112),.009)
+        b(steel,(.89,1.084,1.245),(.04,.025,.124))
 
 
 def rear(spec):
@@ -512,20 +559,29 @@ def build():
     for spec in FLEET:
         m=Model()
         b,cyl,ring,tube,beam=m.box,m.cylinder,m.ring,m.tube,m.beam
-        running_gear(spec)
-        m.offset=Y*spec.lift
-        interior_mod.add_interior(m, spec)
-        interior_mod.add_engine_bay(m, spec)
-        interior_mod.add_opening_panels(m, spec, wheel, plate, star)
-        shell(spec)
-        front(spec)
-        if spec.crane:
-            m.offset=O
-            crane_kit.add_crane_superstructure(m, spec)
+        if spec.trailer:
+            trailer_kit.build_trailer_model(m, spec, wheel)
         else:
-            roof(spec)
-            m.offset=Y*spec.lift-Z*spec.extension
-            rear(spec)
+            running_gear(spec)
+            m.offset=Y*spec.lift
+            interior_mod.add_interior(m, spec)
+            interior_mod.add_engine_bay(m, spec)
+            interior_mod.add_opening_panels(m, spec, wheel, plate, star)
+            shell(spec)
+            front(spec)
+            if spec.crane:
+                m.offset=O
+                crane_kit.add_crane_superstructure(m, spec)
+            elif spec.tipper:
+                m.offset=O
+                tipper_kit.add_tipper_superstructure(m, spec)
+            else:
+                roof(spec)
+                m.offset=Y*spec.lift-Z*spec.extension
+                rear(spec)
+                if spec.plow:
+                    m.offset=O
+                    plow_kit.add_plow_assembly(m, spec)
         mesh_path=DST/(spec.file+'.mesh')
         m.save(mesh_path)
         walkgen.write_walk(mesh_path, DST/(spec.file+'.walk.toml'), spec)

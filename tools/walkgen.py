@@ -31,31 +31,42 @@ def write_walk(mesh_path: Path, out_path: Path, spec) -> Path:
     lift = float(getattr(spec, 'lift', 0.0))
     ext = float(getattr(spec, 'extension', 0.0))
     crane = bool(getattr(spec, 'crane', False))
+    tipper = bool(getattr(spec, 'tipper', False))
+    trailer = bool(getattr(spec, 'trailer', False))
+    cab_only = crane or tipper
 
-    step_z0 = -0.22 if crane else -0.82
-    hulls: list[list[float]] = [
-        # Front bumper
-        _box_points(-0.94, 0.94, 0.54 + lift, 0.82 + lift, 2.04, 2.27),
-        # Hood
-        _box_points(-0.85, 0.85, 1.22 + lift, 1.33 + lift, 0.84, 2.10),
-        # Left running board (+X)
-        _box_points(0.77, 0.97, 0.46 + lift, 0.54 + lift, step_z0, 0.80),
-        # Right running board (-X)
-        _box_points(-0.97, -0.77, 0.46 + lift, 0.54 + lift, step_z0, 0.80),
-        # Rear bumper
-        _box_points(-0.93, 0.93, 0.51 + lift, 0.73 + lift, -2.37 - ext, -2.18 - ext),
-    ]
-
-    if not crane:
-        # Roof and expedition rack
-        hulls.append(_box_points(-0.82, 0.82, 2.04 + lift, 2.16 + lift, -2.16 - ext, 0.58))
-        # Roof-mounted spare wheel
-        hulls.append(_box_points(-0.42, 0.42, 2.15 + lift, 2.43 + lift, -1.62, -0.78))
+    if trailer:
+        import trailer_kit
+        hulls = [_box_points(*dims) for dims in trailer_kit.trailer_walk_hulls()]
     else:
-        # 2-door cab roof only (stops cleanly at rear bulkhead Z = -0.25, clear of open crane turret)
-        hulls.append(_box_points(-0.82, 0.82, 1.96 + lift, 2.06 + lift, -0.25, 0.56))
-        # Rear steel cargo platform [deck] (flush with top Y = 1.19 + lift, Z = -3.45..-1.10)
-        hulls.append(_box_points(-0.92, 0.92, 1.14 + lift, 1.19 + lift, -3.45, -1.10))
+        step_z0 = -0.22 if cab_only else -0.82
+        hulls = [
+            # Front bumper
+            _box_points(-0.94, 0.94, 0.54 + lift, 0.82 + lift, 2.04, 2.27),
+            # Hood
+            _box_points(-0.85, 0.85, 1.22 + lift, 1.33 + lift, 0.84, 2.10),
+            # Left running board (+X)
+            _box_points(0.77, 0.97, 0.46 + lift, 0.54 + lift, step_z0, 0.80),
+            # Right running board (-X)
+            _box_points(-0.97, -0.77, 0.46 + lift, 0.54 + lift, step_z0, 0.80),
+            # Rear bumper
+            _box_points(-0.93, 0.93, 0.51 + lift, 0.73 + lift, -2.37 - ext, -2.18 - ext),
+        ]
+
+        if not cab_only:
+            # Roof and expedition rack
+            hulls.append(_box_points(-0.82, 0.82, 2.04 + lift, 2.16 + lift, -2.16 - ext, 0.58))
+            # Roof-mounted spare wheel
+            hulls.append(_box_points(-0.42, 0.42, 2.15 + lift, 2.43 + lift, -1.62, -0.78))
+        elif crane:
+            # 2-door cab roof only (stops cleanly at rear bulkhead Z = -0.25, clear of open crane turret)
+            hulls.append(_box_points(-0.82, 0.82, 1.96 + lift, 2.06 + lift, -0.25, 0.56))
+            # Rear steel cargo platform [deck] (flush with top Y = 1.19 + lift, Z = -3.45..-1.10)
+            hulls.append(_box_points(-0.92, 0.92, 1.14 + lift, 1.19 + lift, -3.45, -1.10))
+        else:
+            # 2-door tipper cab roof + sub-frame service deck step behind cab
+            hulls.append(_box_points(-0.82, 0.82, 1.96 + lift, 2.06 + lift, -0.25, 0.56))
+            hulls.append(_box_points(-0.88, 0.88, 1.00 + lift, 1.08 + lift, -0.82, -0.34))
 
     lines = [f'mesh_hash = "{mesh_hash}"']
     for pts in hulls:

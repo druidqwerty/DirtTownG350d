@@ -24,6 +24,62 @@ wheel = 4
 part = "rl"
 wheel = 5
 
+[[rigid_axle]]
+part = "axle_f"
+wheels = [0, 1]
+frame = 0
+
+[[rigid_axle]]
+part = "axle_m"
+wheels = [2, 3]
+frame = 0
+
+[[rigid_axle]]
+part = "axle_r"
+wheels = [4, 5]
+frame = 0
+
+[[driveshaft]]
+tube = "shaft_f"
+slip = "shaft_f_pin"
+stubs = ["shaft_f_in", "shaft_f_out"]
+wheel = 0
+ratio = -6.5
+frame = 0
+up = "y"
+
+[[driveshaft]]
+tube = "shaft_r"
+slip = "shaft_r_pin"
+stubs = ["shaft_r_in", "shaft_r_out"]
+wheel = 2
+ratio = -6.5
+frame = 0
+up = "y"
+
+[[driveshaft]]
+tube = "shaft_inter"
+slip = "shaft_inter_pin"
+stubs = ["shaft_inter_in", "shaft_inter_out"]
+wheel = 4
+ratio = -6.5
+frame = 0
+up = "y"
+
+[[beam]]
+part = "bogie_r"
+frame = 0
+at = [-0.465, 0.495, -2.015]
+axis = [1.0, 0.0, 0.0]
+angle = 0
+
+[[beam]]
+part = "bogie_l"
+frame = 0
+at = [0.465, 0.495, -2.015]
+axis = [1.0, 0.0, 0.0]
+angle = 1
+
 [[pinned_ram]]
 barrel = "crane_cyl_barrel"
 rod = "crane_cyl_rod"

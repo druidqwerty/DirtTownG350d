@@ -12,8 +12,8 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 DST = ROOT / 'dq_g350d_45'
 TEMPLATE = Path(__file__).with_name('vehicle_template.toml')
-VERSION = '1.2.0'
-REVISION = 7
+VERSION = '1.3.0'
+REVISION = 8
 
 
 @dataclass(frozen=True)
@@ -38,6 +38,9 @@ class Spec:
     pods: bool = False
     keyed: float = 0.18
     crane: bool = False
+    tipper: bool = False
+    plow: bool = False
+    trailer: bool = False
     fenders: tuple[float, float, float] = (0.135, 0.150, 0.165)
     bumpers: tuple[float, float, float] = (0.155, 0.175, 0.195)
     rack: tuple[float, float, float] = (0.130, 0.150, 0.165)
@@ -45,6 +48,8 @@ class Spec:
 
     @property
     def axles(self):
+        if self.trailer:
+            return [('front', 0.58), ('rear', -0.58)]
         if self.extension:
             return [('front', 1.49), ('middle', -1.425), ('rear', -1.425-self.extension)]
         return [('front', 1.49), ('rear', -1.425)]
@@ -58,6 +63,12 @@ class Spec:
     def rig(self):
         if self.crane:
             return 'crane_rig.toml'
+        if self.tipper:
+            return 'tipper_rig.toml'
+        if self.plow:
+            return 'plow_rig.toml'
+        if self.trailer:
+            return 'trailer_rig.toml'
         return 'carriers.toml' if self.pods else 'tandem.toml' if self.extension else 'road.toml'
 
     @property
@@ -95,6 +106,18 @@ FLEET = (
          (.840,.560,.120), .170,.475,.340,1.790,155,4580,6.60,7.90,22.0,34,.338,2.02,
          extension=1.18, keyed=.30, crane=True,
          bumpers=(.165,.185,.205), rack=(.140,.160,.180), rims=(.160,.175,.190)),
+    Spec('tipper','dq_g350d_tipper','G 350 d 6x6 | Heavy Tipper',
+         (.205,.310,.425), .170,.475,.340,1.790,160,4450,6.55,7.80,23.0,34,.338,2.00,
+         extension=1.18, keyed=.30, tipper=True,
+         bumpers=(.155,.172,.188), rack=(.135,.152,.168), rims=(.175,.190,.205)),
+    Spec('plow','dq_g350d_plow','G 350 d 4x4 | Utility Plow',
+         (.855,.365,.075), .170,.475,.345,1.790,145,3850,6.35,7.40,26.0,33,.335,1.94,
+         keyed=.38, plow=True,
+         bumpers=(.145,.160,.175), rack=(.135,.150,.165), rims=(.165,.180,.195)),
+    Spec('trailer','dq_g350d_trailer','G 350 d | Expedition Ramp Trailer',
+         (.345,.390,.261), .000,.420,.285,1.720,260,1850,1.0,1.0,28.0,0,.0,5.4,
+         keyed=.16, trailer=True,
+         bumpers=(.155,.175,.195), rack=(.135,.152,.168), rims=(.145,.160,.175)),
 )
 
 
@@ -126,9 +149,14 @@ def hull(spec):
 
 
 def vehicle(spec, lights):
+    if getattr(spec, 'trailer', False):
+        import trailer_kit
+        return trailer_kit.trailer_vehicle(spec)
     d=tomllib.loads(TEMPLATE.read_text('utf8'))
     dy=spec.lift; ext=spec.extension
     is_crane=bool(getattr(spec, 'crane', False))
+    is_tipper=bool(getattr(spec, 'tipper', False))
+    is_plow=bool(getattr(spec, 'plow', False))
     d['name']=spec.label
     d['model'].update(
         file=spec.file+'.mesh',
@@ -136,6 +164,7 @@ def vehicle(spec, lights):
         walk=spec.file+'.walk.toml',
         coarse=spec.file+'.coarse',
         walk_bodies=['frame'],
+        frames=[dict(body='frame')],
         paint={
             'bodywork': list(spec.paint),
             'fenders': list(getattr(spec, 'fenders', (0.135, 0.150, 0.165))),
@@ -145,7 +174,6 @@ def vehicle(spec, lights):
         },
     )
     if spec.pods:
-        d['model']['frames']=[dict(body='frame')]
         d['scripts']['render']='snowcat.luau'
     body=d['body'][0]
     body.update(mass=spec.mass, center_of_mass=[0,.704+.47*dy, -.548 if ext else .015],
@@ -207,6 +235,12 @@ def vehicle(spec, lights):
     if is_crane:
         import crane_kit
         d=crane_kit.crane_vehicle_patch(d, spec)
+    elif is_tipper:
+        import tipper_kit
+        d=tipper_kit.tipper_vehicle_patch(d, spec)
+    elif is_plow:
+        import plow_kit
+        d=plow_kit.plow_vehicle_patch(d, spec)
     return d
 
 
@@ -251,12 +285,46 @@ def write_table(filename,data):
 
 
 def write_rig(spec):
+    if getattr(spec, 'trailer', False):
+        import trailer_kit
+        write_table(spec.rig, trailer_kit.trailer_rig_rows(spec))
+        return
     rig: dict[str,list]={'road_wheel':[dict(part=name,wheel=i) for i,name in enumerate(spec.centers)]}
     if spec.pods:
         rig['rigid_axle']=[dict(part='carrier_'+k,wheels=[i,i+1],frame=0) for k,i in [('f',0),('r',2)]]
+    else:
+        ext=spec.extension
+        rig['rigid_axle']=[
+            dict(part='axle_'+name[0], wheels=[2*i, 2*i+1], frame=0)
+            for i,(name,_) in enumerate(spec.axles)
+        ]
+        ratio=-6.5 if ext else -5.8
+        rig['driveshaft']=[
+            dict(tube='shaft_f', slip='shaft_f_pin', stubs=['shaft_f_in','shaft_f_out'],
+                 wheel=0, ratio=ratio, frame=0, up='y'),
+            dict(tube='shaft_r', slip='shaft_r_pin', stubs=['shaft_r_in','shaft_r_out'],
+                 wheel=2, ratio=ratio, frame=0, up='y'),
+        ]
+        if ext:
+            rig['driveshaft'].append(
+                dict(tube='shaft_inter', slip='shaft_inter_pin', stubs=['shaft_inter_in','shaft_inter_out'],
+                     wheel=4, ratio=ratio, frame=0, up='y')
+            )
+            z_mid=round(-1.425 - ext/2.0, 6)
+            by=round(spec.radius + 0.02, 6)
+            rig['beam']=[
+                dict(part='bogie_r', frame=0, at=[-0.465, by, z_mid], axis=[1.0, 0.0, 0.0], angle=0),
+                dict(part='bogie_l', frame=0, at=[0.465, by, z_mid], axis=[1.0, 0.0, 0.0], angle=1),
+            ]
     if getattr(spec, 'crane', False):
         import crane_kit
         rig.update(crane_kit.crane_rig_rows(spec))
+    elif getattr(spec, 'tipper', False):
+        import tipper_kit
+        rig.update(tipper_kit.tipper_rig_rows(spec))
+    elif getattr(spec, 'plow', False):
+        import plow_kit
+        rig.update(plow_kit.plow_rig_rows(spec))
     write_table(spec.rig,rig)
 
 
@@ -267,6 +335,7 @@ def manifest():
 
 
 def payload():
+    import audio_synth
     return sorted({
         'mod.toml',
         'engine_load.luau',
@@ -274,8 +343,9 @@ def payload():
         'cab.luau',
         'doors_step.luau',
         'crane_step.luau',
-        'g350d_horn.wav',
-        'g350d_park.wav',
+        'plow_step.luau',
+        'trailer_step.luau',
+        *audio_synth.AUDIO_FILES,
         *(s.rig for s in FLEET),
         *(s.file+ext for s in FLEET for ext in ('.mesh','.toml','.walk.toml','.coarse')),
     })

@@ -147,7 +147,7 @@ def _mini_star(m, center, axis, radius: float):
             m.face(col, [tip, mid, corner], w)
 
 
-def _add_variant_interior(m, variant: str, crane: bool, ext: float):
+def _add_variant_interior(m, variant: str, cab_only: bool, ext: float):
     """Add variant-specific cockpit instrumentation and rear bulkhead gear."""
     b, cyl, ring, tube, beam = m.box, m.cylinder, m.ring, m.tube, m.beam
 
@@ -233,7 +233,29 @@ def _add_variant_interior(m, variant: str, crane: bool, ext: float):
             b(KHAKI, (s * 0.34, 1.745, -1.30), (0.46, 0.135, 0.25), 0.016)
             b(BLACK, (s * 0.34, 1.745, -1.30), (0.045, 0.145, 0.265), 0.004)
 
-    if crane:
+    if variant == 'tipper':
+        # Heavy Tipper PTO & hydraulic dump control console on upper dash.
+        b(CHARCOAL, (-0.015, 1.330, 0.570), (0.235, 0.082, 0.124), 0.014)
+        b(INK, (-0.015, 1.330, 0.506), (0.218, 0.066, 0.008))
+        for dx, col in ((0.062, GREEN_LED), (0.012, AMBER_BRIGHT), (-0.038, RED_BRIGHT)):
+            cyl(CHROME, (-0.015 + dx, 1.345, 0.499), Z, 0.018, 0.007, 16)
+            b(col, (-0.015 + dx, 1.312, 0.499), (0.022, 0.010, 0.006), 0.002)
+        cyl(STEEL, (-0.095, 1.325, 0.495), Z, 0.010, 0.028, 12)
+        cyl(RED_BRIGHT, (-0.095, 1.325, 0.478), Z, 0.014, 0.018, 12, 0.004)
+
+    elif variant == 'plow':
+        # Municipal snowplow / grader auxiliary switch bank & live [[screen]] bracket on upper dash.
+        b(CHARCOAL, (-0.02, 1.316, 0.590), (0.140, 0.036, 0.088), 0.008)
+        beam(STEEL, (-0.02, 1.330, 0.585), (-0.02, 1.405, 0.562), 0.034, 0.022, side=X, r=0.005)
+        b(INK, (-0.02, 1.410, 0.556), (0.252, 0.168, 0.022), 0.010)
+        b(GRAPHITE, (-0.02, 1.410, 0.547), (0.236, 0.152, 0.008), 0.004)
+        for s in (-1, 1):
+            b(INK, (-0.02 + s * 0.145, 1.410, 0.552), (0.030, 0.164, 0.018), 0.006)
+        b(BLACK, (-0.20, 1.318, 0.560), (0.115, 0.046, 0.075), 0.008)
+        for i, col in enumerate((AMBER_BRIGHT, GREEN_LED, RED_BRIGHT)):
+            b(col, (-0.235 + i * 0.035, 1.318, 0.520), (0.018, 0.020, 0.008), 0.002)
+
+    if variant == 'crane':
         # Hydraulic crane pressure manometers + outrigger toggles + E-stop.
         b(CHARCOAL, (-0.015, 1.330, 0.570), (0.245, 0.086, 0.128), 0.014)
         b(INK, (-0.015, 1.330, 0.504), (0.228, 0.070, 0.008))
@@ -250,7 +272,8 @@ def _add_variant_interior(m, variant: str, crane: bool, ext: float):
         cyl(AMBER, (-0.112, 1.312, 0.498), Z, 0.015, 0.008, 14)
         cyl(RED_BRIGHT, (-0.112, 1.312, 0.488), Z, 0.013, 0.014, 14, 0.003)
 
-        # 2-door cab rear bulkhead wall at Z = -0.22 with GLASS crane observation window.
+    if cab_only:
+        # 2-door cab rear bulkhead wall at Z = -0.22 with GLASS observation window.
         b(PAINT, (0.0, 0.965, -0.228), (1.600, 0.630, 0.058), 0.012)
         b(GRAPHITE, (0.0, 0.965, -0.196), (1.520, 0.580, 0.022), 0.008)
         b(PAINT, (0.0, 1.885, -0.228), (1.580, 0.110, 0.058), 0.012)
@@ -276,7 +299,8 @@ def _add_variant_interior(m, variant: str, crane: bool, ext: float):
 def add_interior(m, spec):
     """Build the detailed W464 1st-person cabin, dials, mirrors, seats and controls."""
     b, cyl, ring, tube, beam = m.box, m.cylinder, m.ring, m.tube, m.beam
-    crane = bool(getattr(spec, 'crane', False))
+    cab_only = bool(getattr(spec, 'crane', False) or getattr(spec, 'tipper', False))
+    plow = bool(getattr(spec, 'plow', False))
     ext = float(getattr(spec, 'extension', 0.0))
     variant = getattr(spec, 'file', 'g350d')
 
@@ -284,13 +308,13 @@ def add_interior(m, spec):
     m.part('cabin', O, 'body')
 
     # Floor pan & footwell lining.
-    if crane:
+    if cab_only:
         b(CARPET, (0.0, 0.625, 0.275), (1.56, 0.062, 1.01), 0.010)
     else:
         b(CARPET, (0.0, 0.625, -0.70 - ext / 2.0), (1.56, 0.062, 2.94 + ext), 0.010)
 
     # Ribbed rubber floor mats (front, plus rear for 4-door variants).
-    mat_rows = [(0.48, 0.44)] if crane else [(0.48, 0.44), (-0.44, 0.34)]
+    mat_rows = [(0.48, 0.44)] if cab_only else [(0.48, 0.44), (-0.44, 0.34)]
     for mz, mlen in mat_rows:
         for s in (-1, 1):
             mx = s * 0.435
@@ -303,16 +327,16 @@ def add_interior(m, spec):
     beam(RUBBER, (0.64, 0.695, 0.71), (0.64, 0.855, 0.775), 0.095, 0.018, side=X, r=0.004)
 
     # Door sill trim & brushed steel kick plates.
-    sill_z = 0.31 if crane else -0.14
-    sill_len = 0.94 if crane else 1.84
+    sill_z = 0.31 if cab_only else -0.14
+    sill_len = 0.94 if cab_only else 1.84
     for s in (-1, 1):
         b(GRAPHITE, (s * 0.768, 0.676, sill_z), (0.072, 0.044, sill_len), 0.008)
         b(STEEL, (s * 0.774, 0.700, 0.310), (0.044, 0.006, 0.76), 0.002)
-        if not crane:
+        if not cab_only:
             b(STEEL, (s * 0.774, 0.700, -0.60), (0.044, 0.006, 0.72), 0.002)
 
     # Central transmission tunnel, armrest cubby, cupholders & handbrake.
-    tun_back = -0.18 if crane else -0.50
+    tun_back = -0.18 if cab_only else -0.50
     tun_fore = 0.62
     tun_len = tun_fore - tun_back
     tun_cz = 0.5 * (tun_back + tun_fore)
@@ -346,7 +370,7 @@ def add_interior(m, spec):
         # B-pillar interior trim + seatbelt height adjuster track.
         b(GRAPHITE, (s * 0.782, 1.300, -0.157), (0.040, 1.23, 0.084), 0.010)
         b(INK, (s * 0.764, 1.480, -0.157), (0.012, 0.22, 0.024), 0.003)
-        if not crane:
+        if not cab_only:
             # C-pillar trim & D-pillar trim.
             b(GRAPHITE, (s * 0.782, 1.300, -1.064), (0.040, 1.23, 0.086), 0.010)
             b(GRAPHITE, (s * 0.782, 1.300, -2.142 - ext), (0.042, 1.23, 0.130), 0.010)
@@ -359,12 +383,12 @@ def add_interior(m, spec):
         if s == -1:
             tube(BLACK, [(s * 0.745, 1.895, 0.20), (s * 0.720, 1.868, 0.18),
                          (s * 0.720, 1.868, -0.02), (s * 0.745, 1.895, -0.04)], 0.011, 8)
-        if not crane:
+        if not cab_only:
             tube(BLACK, [(s * 0.745, 1.895, -0.45), (s * 0.720, 1.868, -0.47),
                          (s * 0.720, 1.868, -0.67), (s * 0.745, 1.895, -0.69)], 0.011, 8)
 
     # Headliner, overhead console, dome lamp & sun visors.
-    hl_back = -0.19 if crane else (-2.18 - ext)
+    hl_back = -0.19 if cab_only else (-2.18 - ext)
     hl_fore = 0.56
     b(HEADLINER, (0.0, 1.930, 0.5 * (hl_back + hl_fore)), (1.56, 0.026, hl_fore - hl_back), 0.008)
     # Overhead console with map lights & dome diffuser.
@@ -448,7 +472,7 @@ def add_interior(m, spec):
         b(BLACK, (dx, 0.968, 0.468), (0.024, 0.020, 0.010), 0.003)
 
     # --- Cargo bay & mesh bulkhead (for 4-door variants) ---
-    if not crane:
+    if not cab_only:
         # Steel mesh bulkhead behind 2nd row (Z = -1.10).
         b(GRAPHITE, (0.0, 0.965, -1.105), (1.50, 0.56, 0.028), 0.008)
         b(STEEL, (0.0, 1.255, -1.105), (1.52, 0.036, 0.034), 0.006)
@@ -487,8 +511,19 @@ def add_interior(m, spec):
         b(KHAKI, (-0.645, 1.075, -1.84 - ext), (0.125, 0.165, 0.340), 0.014)
         b(BLACK, (-0.645, 1.075, -1.84 - ext), (0.132, 0.026, 0.348), 0.004)
 
-    # Variant-specific instrumentation & crane rear wall.
-    _add_variant_interior(m, variant, crane, ext)
+    # Variant-specific instrumentation & 2-door cab rear wall.
+    _add_variant_interior(m, variant, cab_only, ext)
+
+    # Live [[screen]] anchor + RPM mini-needle for Utility Plow grade display.
+    if plow:
+        scr_c = np.array([-0.02, 1.410, 0.542])
+        m.part('cab_grade', scr_c, 'body')
+        b(LCD_BG, scr_c + 0.002 * Z, (0.220, 0.140, 0.004))
+        rev_c = scr_c + np.array([-0.080, -0.048, -0.0035])
+        m.part('cab_grade_rev', rev_c, 'body')
+        beam(NEEDLE_ORANGE, rev_c, rev_c + np.array([0.008, 0.006, 0.0]), 0.0022, 0.002, side=Z)
+        m.part('cab_grade_rev_axis', rev_c + 0.10 * Z, 'cab_grade_rev')
+        m.active = 'body'
 
     # --- 2. Instrument cluster dial assembly ('cab_dial') ---
     m.part('cab_dial', (0.435, 1.292, 0.503), 'body')
@@ -596,7 +631,7 @@ def add_interior(m, spec):
         ('driver_seat', 0.434, 0.103, -1),
         ('passenger', -0.434, 0.103, 1),
     ]
-    if not crane:
+    if not cab_only:
         seat_specs.extend([
             ('seat_rl', 0.434, -0.792, -1),
             ('seat_rr', -0.434, -0.792, 1),
@@ -909,6 +944,8 @@ def add_opening_panels(m, spec, wheel_fn, plate_fn, star_fn):
     """Build articulated hood, front doors (with mirrors), and rear door or toolbox."""
     b, cyl, tube, beam = m.box, m.cylinder, m.tube, m.beam
     crane = bool(getattr(spec, 'crane', False))
+    tipper = bool(getattr(spec, 'tipper', False))
+    cab_only = crane or tipper
     ext = float(getattr(spec, 'extension', 0.0))
 
     # --- 1. Articulated Hood ('hood') ---
@@ -942,8 +979,8 @@ def add_opening_panels(m, spec, wheel_fn, plate_fn, star_fn):
     _add_front_door(m, 1)
     _add_front_door(m, -1)
 
-    # --- 3. Articulated Rear Swing Door ('door_rear') OR Crane Toolbox ('tool_box') ---
-    if not crane:
+    # --- 3. Articulated Rear Swing Door ('door_rear') OR Side Toolbox ('tool_box') ---
+    if not cab_only:
         # Left-hinged BA06 rear door.
         # Rodrigues check: latch edge is at -X from hinge (+0.545 -> -0.538).
         # (-Y) x (-X) = -Z -> +85 deg swings the door OUTWARD backward-left!
@@ -1010,34 +1047,31 @@ def add_opening_panels(m, spec, wheel_fn, plate_fn, star_fn):
         m.part('rear_plate', (-0.334, 0.835, -2.319 - ext), 'door_rear')
         plate_fn('G 350 D', (-0.334, 0.835, -2.319 - ext), -1, 0.318)
     else:
-        # Deck-level side rigging locker housing on 'body' (open on +X side, clears tandem tyre bump).
+        # Side rigging/tool locker on 2-door chassis-cabs (deck-level on crane; under-bed ahead of mid axle on tipper).
+        tb_y = 1.350 if crane else 0.900
+        tb_z = -1.470 if crane else -0.620
+        tb_x_lid = 0.915 if crane else 0.885
+        tb_len = 0.580 if crane else 0.460
         m.active = 'body'
-        b(INK, (0.765, 1.350, -1.470), (0.285, 0.285, 0.580), 0.010)
-        # Internal shelf & stowed crane rigging gear visible when lid drops open.
-        b(STEEL, (0.785, 1.340, -1.470), (0.220, 0.012, 0.540), 0.003)
-        cyl(AMBER, (0.815, 1.275, -1.600), X, 0.052, 0.085, 16, 0.008)
-        m.ring(RED, (0.825, 1.275, -1.380), X, 0.034, 0.009, 14, 5)
-        b(CHROME, (0.825, 1.405, -1.470), (0.026, 0.022, 0.320), 0.005)
-        b(KHAKI, (0.790, 1.410, -1.640), (0.130, 0.095, 0.145), 0.008)
+        b(INK, (tb_x_lid - 0.150, tb_y, tb_z), (0.285, 0.285, tb_len), 0.010)
+        b(STEEL, (tb_x_lid - 0.130, tb_y - 0.010, tb_z), (0.220, 0.012, tb_len - 0.040), 0.003)
+        cyl(AMBER, (tb_x_lid - 0.100, tb_y - 0.075, tb_z - 0.110), X, 0.052, 0.085, 16, 0.008)
+        m.ring(RED, (tb_x_lid - 0.090, tb_y - 0.075, tb_z + 0.090), X, 0.034, 0.009, 14, 5)
+        b(CHROME, (tb_x_lid - 0.090, tb_y + 0.055, tb_z), (0.026, 0.022, tb_len * 0.55), 0.005)
+        b(KHAKI, (tb_x_lid - 0.125, tb_y + 0.060, tb_z - 0.130), (0.130, 0.095, 0.140), 0.008)
 
-        # Articulated bottom-hinged toolbox lid ('tool_box').
-        # Rodrigues check: lid spans +Y above pivot (1.21..1.49).
-        # (-Z) x (+Y) = +X -> +85 deg drops the lid outward LEFT to horizontal!
-        tpiv = np.array([0.915, 1.21, -1.47])
+        tpiv = np.array([tb_x_lid, tb_y - 0.140, tb_z])
         m.part('tool_box', tpiv, 'body')
         m.part('tool_box_axis', tpiv + np.array([0.0, 0.0, -0.1]), 'tool_box')
         m.active = 'tool_box'
 
-        b(GRAPHITE, (0.915, 1.350, -1.470), (0.028, 0.280, 0.580), 0.008)
-        b(CHARCOAL, (0.931, 1.350, -1.470), (0.008, 0.244, 0.540), 0.003)
-        # Bottom hinge barrels along the pivot axis.
-        for hz in (-1.67, -1.27):
-            cyl(STEEL, (0.915, 1.210, hz), Z, 0.011, 0.072, 10, 0.002)
-        # Recessed stainless T-handle latch near top center.
-        b(INK, (0.932, 1.438, -1.470), (0.012, 0.068, 0.092), 0.004)
-        b(CHROME, (0.941, 1.442, -1.470), (0.010, 0.016, 0.064), 0.003)
-        cyl(CHROME, (0.939, 1.424, -1.470), X, 0.008, 0.012, 10)
-        # Inner seal frame on inside (-X) of lid.
-        b(RUBBER, (0.899, 1.350, -1.470), (0.008, 0.250, 0.545), 0.003)
+        b(GRAPHITE, (tb_x_lid, tb_y, tb_z), (0.028, 0.280, tb_len), 0.008)
+        b(CHARCOAL, (tb_x_lid + 0.016, tb_y, tb_z), (0.008, 0.244, tb_len - 0.040), 0.003)
+        for hz in (tb_z - tb_len * 0.34, tb_z + tb_len * 0.34):
+            cyl(STEEL, (tb_x_lid, tb_y - 0.140, hz), Z, 0.011, 0.072, 10, 0.002)
+        b(INK, (tb_x_lid + 0.017, tb_y + 0.088, tb_z), (0.012, 0.068, 0.092), 0.004)
+        b(CHROME, (tb_x_lid + 0.026, tb_y + 0.092, tb_z), (0.010, 0.016, 0.064), 0.003)
+        cyl(CHROME, (tb_x_lid + 0.024, tb_y + 0.074, tb_z), X, 0.008, 0.012, 10)
+        b(RUBBER, (tb_x_lid - 0.016, tb_y, tb_z), (0.008, 0.250, tb_len - 0.035), 0.003)
 
     m.active = 'body'

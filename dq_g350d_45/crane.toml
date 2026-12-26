@@ -638,6 +638,22 @@ part = "body"
 at = [-0.655, 0.558, -3.529]
 aim = [0.0, -0.35, -1.0]
 
+[[jolt_voice]]
+bodies = ["frame"]
+jolt_klonks = ["g350d_jolt_1.wav", "g350d_jolt_2.wav"]
+jolt_gain = 0.55
+jolt_from = 0.26
+jolt_hard = 0.65
+crash_from = 1.3
+crash_hard = 2.2
+crash_gain = 0.55
+land_from = 0.45
+land_hard = 1.1
+land_rattle_s = 0.1
+klonk_pitch = 0.2
+bang_from = 0.2
+bang_hard = 1.5
+
 [[bogie]]
 name = "balance"
 axles = ["middle", "rear"]
@@ -830,3 +846,65 @@ pump = "hydraulics"
 rate = 0.75
 relief = 42000
 inertia = 600.0
+
+[hose_look]
+pitch = 0.042
+gap = 0.24
+handle = 0.58
+color = [0.062, 0.066, 0.072]
+guard_color = [0.165, 0.175, 0.19]
+
+[[hose]]
+from = "crane_turret"
+at = [0.16, 0.44, -0.06]
+out = [0.15, 0.9, -0.4]
+to = "crane_boom"
+to_at = [0.15, 0.08, -0.45]
+to_out = [0.0, 0.0, 1.0]
+length = 0.92
+radius = 0.011
+guard = true
+
+[[hose]]
+from = "crane_turret"
+at = [0.19, 0.4, -0.06]
+out = [0.2, 0.88, -0.42]
+to = "crane_boom"
+to_at = [0.15, 0.05, -0.52]
+to_out = [0.0, 0.0, 1.0]
+length = 0.98
+radius = 0.011
+guard = true
+
+[[hose]]
+from = "crane_turret"
+at = [-0.22, 0.28, -0.06]
+out = [-0.2, 0.4, -0.89]
+to = "crane_cyl_barrel"
+to_at = [0.06, 0.0, 0.14]
+to_out = [-0.8, 0.3, -0.52]
+length = 0.58
+radius = 0.01
+guard = true
+
+[[hose]]
+from = "crane_turret"
+at = [-0.22, 0.34, -0.06]
+out = [-0.18, 0.45, -0.87]
+to = "crane_cyl_barrel"
+to_at = [0.06, 0.0, 0.68]
+to_out = [-0.8, 0.25, -0.54]
+length = 1.02
+radius = 0.01
+guard = true
+
+[[pump_voice]]
+pump = "hydraulics"
+whine = false
+relief = { file = "g350d_hyd_relief.wav", gain = 0.24, pitch = 1.0 }
+
+[[ram_voice]]
+ram = "boom_ram"
+hydraulic_raise = "g350d_hyd_raise.wav"
+hydraulic_lower = "g350d_hyd_lower.wav"
+hydraulic_gain = 0.22

@@ -28,6 +28,7 @@ jobs:
           python -W error tools/test_crane.py
           python -W error tools/test_crawler.py
           python -W error tools/build.py
+          python -W error tools/test_v130.py
           python -W error tools/check.py
           python -W error tools/check_skid.py
           git diff --exit-code -- dq_g350d_45

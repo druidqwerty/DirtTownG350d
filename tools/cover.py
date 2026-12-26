@@ -40,46 +40,58 @@ def save_jpeg_under_limit(image: Image.Image, path: Path, limit: int = 1000000):
 
 def cover():
     poster, d, text = display(960, 960)
-    # Header bar (0..137)
-    text(30, 60, 'G 350 d', 78, font='ariblk')
-    text(930, 47, 'EXPEDITION PACK', 40, anchor='rm')
-    text(930, 94, 'STATION WAGON 4.5   /   W464', 24, GOLD, 'consolab', 'rm')
-    d.rectangle((0, 133, 960, 137), fill=GOLD)
+    # Header bar (0..108)
+    text(28, 52, 'G 350 d', 66, font='ariblk')
+    text(932, 38, 'EXPEDITION PACK', 36, anchor='rm')
+    text(932, 78, 'EIGHT UNITS   /   STATION WAGON 4.5', 20, GOLD, 'consolab', 'rm')
+    d.rectangle((0, 104, 960, 108), fill=GOLD)
 
-    # Hero card: 6x6 Recovery Crane (960 x 532 total: 496 image + 36 caption)
-    hero_src = 'crane-front' if (PREVIEW / 'crane-front.png').exists() else 'front'
-    hero = ImageOps.fit(
-        picture(hero_src), (960, 496), method=Image.Resampling.LANCZOS, centering=(0.50, 0.50)
-    )
-    poster.paste(hero, (0, 138))
-    d.rectangle((0, 634, 960, 670), fill=PANEL)
-    text(26, 652, '6×6  /  RECOVERY CRANE', 24, GOLD)
-    text(934, 652, 'HYDRAULIC KMU  ·  OUTRIGGERS  ·  DECK', 16, MUTED, 'consolab', 'rm')
-
-    # Bottom 4-up row: remaining 4 vehicles (4 x 237 + 3 x 4 = 960 px wide)
-    fleet = [
-        ('front', '4×4', 'WAGON', '#b4c79c'),
-        ('lift-front', '4×4', 'HIGH TRAIL', '#e9be7a'),
-        ('tracks-front', 'TRACKS', 'SNOWCAT', '#85c8e8'),
-        ('six-front', '6×6', 'EXPEDITION', '#fb8c66'),
+    # Row 1: two wide hero showcase cards (2 x 478 + 4 gap = 960 px; 266 img + 36 cap = 302 px, y=112..414)
+    heroes = [
+        ('tipper-work', '6×6  /  HEAVY TIPPER', 'SOIL DUMP · TAILGATE', '#88c0e8'),
+        ('plow-work', '4×4  /  UTILITY PLOW', '3-AXIS BLADE · GRADE HOLD', '#ffaa66'),
     ]
-    tile_w, img_h, cap_h, gap = 237, 174, 46, 4
-    row_y = 674
-    for i, (src, kind, label, shade) in enumerate(fleet):
-        x = i * (tile_w + gap)
+    for i, (src, title, sub, shade) in enumerate(heroes):
+        x = i * 482
         view = ImageOps.fit(
-            picture(src), (tile_w, img_h), method=Image.Resampling.LANCZOS, centering=(0.50, 0.52)
+            picture(src), (478, 266), method=Image.Resampling.LANCZOS, centering=(0.50, 0.50)
         )
-        poster.paste(view, (x, row_y))
-        d.rectangle((x, row_y + img_h, x + tile_w - 1, row_y + img_h + cap_h - 1), fill=PANEL)
-        text(x + tile_w // 2, row_y + img_h + 14, kind, 13, MUTED, 'consolab', 'mm')
-        text(x + tile_w // 2, row_y + img_h + 33, label, 18, shade, 'arialbd', 'mm')
+        poster.paste(view, (x, 112))
+        d.rectangle((x, 378, x + 477, 413), fill=PANEL)
+        text(x + 16, 396, title, 20, shade, 'arialbd', 'lm')
+        text(x + 462, 396, sub, 13, MUTED, 'consolab', 'rm')
 
-    # Footer bar (898..960)
-    d.rectangle((0, 896, 960, 898), fill='#2c444a')
-    text(32, 928, 'HQ HITCH', 29, GOLD)
-    text(480, 928, 'FIVE VEHICLES', 28, PAPER, 'consolab', 'mm')
-    text(930, 928, '30 m WINCH', 29, GOLD, anchor='rm')
+    # Rows 2 & 3: remaining 6 units in crisp 2x3 widescreen cards (3 x 317 + 2 x 4 + 1 = 960 px)
+    rows = [
+        (418, [
+            ('crane-work', '6×6', 'RECOVERY CRANE', GOLD),
+            ('trailer-work', 'TRAILER', 'RAMP DECK', '#b9d8b2'),
+            ('tracks-front', 'TRACKS', 'SNOWCAT', '#85c8e8'),
+        ]),
+        (648, [
+            ('front', '4×4', 'STATION WAGON', '#b4c79c'),
+            ('lift-front', '4×4', 'HIGH TRAIL', '#e9be7a'),
+            ('six-front', '6×6', 'EXPEDITION', '#fb8c66'),
+        ]),
+    ]
+    tile_w, img_h, cap_h, gap = 317, 184, 42, 4
+    for row_y, items in rows:
+        for i, (src, kind, label, shade) in enumerate(items):
+            x = i * (tile_w + gap)
+            w = 318 if i == 2 else tile_w
+            view = ImageOps.fit(
+                picture(src), (w, img_h), method=Image.Resampling.LANCZOS, centering=(0.50, 0.52)
+            )
+            poster.paste(view, (x, row_y))
+            d.rectangle((x, row_y + img_h, x + w - 1, row_y + img_h + cap_h - 1), fill=PANEL)
+            text(x + w // 2, row_y + img_h + 12, kind, 12, MUTED, 'consolab', 'mm')
+            text(x + w // 2, row_y + img_h + 30, label, 18, shade, 'arialbd', 'mm')
+
+    # Footer bar (878..960)
+    d.rectangle((0, 878, 960, 880), fill='#2c444a')
+    text(30, 920, 'HQ HITCH', 28, GOLD)
+    text(480, 920, 'EIGHT UNITS · W464', 25, PAPER, 'consolab', 'mm')
+    text(930, 920, '30 m WINCH', 28, GOLD, anchor='rm')
 
     cover_path = OUT / 'preview.png'
     poster.save(cover_path, optimize=True)
@@ -90,7 +102,7 @@ def cover():
 
 
 def gallery():
-    # Keep original slots 1..8 and append v1.2.0 crane / cabin / open / night shots.
+    # Keep original slots 1..13 and append v1.3.0 Tipper, Utility Plow & Expedition Ramp Trailer.
     crane_work_src = 'crane-work' if (PREVIEW / 'crane-work.png').exists() else 'crane-rear'
     shots = [
         ('1-front', 'front'),
@@ -106,6 +118,9 @@ def gallery():
         ('11-cabin', 'cabin'),
         ('12-open', 'open'),
         ('13-night', 'night'),
+        ('14-tipper-work', 'tipper-work'),
+        ('15-plow-work', 'plow-work'),
+        ('16-trailer-work', 'trailer-work'),
     ]
     for file, src in shots:
         save_jpeg_under_limit(picture(src), GALLERY / (file + '.jpg'))

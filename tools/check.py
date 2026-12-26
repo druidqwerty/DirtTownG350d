@@ -24,7 +24,7 @@ def table(name):
     return tomllib.loads((MOD / name).read_text('utf8'))
 
 
-def decode(buf):
+def decode(buf, expected_slots=VALID_SLOTS, require_mirrors=True):
     assert len(buf) <= 16 * 1024 * 1024, f'DIGM exceeds 16 MB limit: {len(buf)}'
     tag, ver, nparts, ndraw, nv, ni = struct.unpack_from('<4s5I', buf)
     assert (tag, ver) == (b'DIGM', 4) and 0 < nparts <= 1024 and 0 < ndraw <= 2048
@@ -78,8 +78,11 @@ def decode(buf):
         cross = np.cross(b - a, c - a)
         assert (np.sum(cross * tri[:, :, 3:].mean(1), axis=1) > 0).all(), (label, 'bad winding')
         geo.setdefault(label, []).append(v[:, :3] + pos[label])
-    assert used == ni and slots == VALID_SLOTS, f'Expected slots {VALID_SLOTS}, got {slots}'
-    assert 0 < mirror_tris <= 4096, f'Bad mirror triangle count: {mirror_tris}'
+    assert used == ni and slots == expected_slots, f'Expected slots {expected_slots}, got {slots}'
+    if require_mirrors:
+        assert 0 < mirror_tris <= 4096, f'Bad mirror triangle count: {mirror_tris}'
+    else:
+        assert mirror_tris == 0
     print(f'PASS DIGM v4: {nparts} nodes, {ndraw} draws, {nv} vertices, {ni // 3} valid triangles, {mirror_tris} mirror tris')
     return pos, {key: np.concatenate(val) for key, val in geo.items()}, colors
 
@@ -170,22 +173,26 @@ def approach(car, compression=0.0):
 
 
 def check():
+    import audio_synth
     from fleet import FLEET, TEMPLATE, manifest, payload
 
     pack = table('mod.toml')
     assert pack == manifest() and pack['format'] == 2
     assert {p.name for p in MOD.iterdir()} == set(payload())
-    assert len(pack['item']) == len({item['id'] for item in pack['item']}) == 5
+    assert len(pack['item']) == len({item['id'] for item in pack['item']}) == 8
     assert [i['id'] for i in pack['item']] == [
         'dq_station_wagon45',
         'dq_g350d_lift',
         'dq_g350d_tracks',
         'dq_g350d_6x6',
         'dq_g350d_crane',
+        'dq_g350d_tipper',
+        'dq_g350d_plow',
+        'dq_g350d_trailer',
     ]
     assert pack['id'] == 'dq_g350d_sw45'
-    check_wav(MOD / 'g350d_horn.wav')
-    check_wav(MOD / 'g350d_park.wav')
+    for wav_name in audio_synth.AUDIO_FILES:
+        check_wav(MOD / wav_name)
 
     old = tomllib.loads(TEMPLATE.read_text('utf8'))
     baseline = approach(old)
@@ -196,6 +203,24 @@ def check():
         for key in (pack['id'], item['id']):
             assert re.fullmatch('[a-z][a-z0-9_]+', key) and not re.search('_[0-9]+$', key)
         car = table(item['file'])
+        # Live Dirt Town 0.2.0 validator invariants (all vehicles & trailers)
+        has_wheel_drive = bool(car.get('wheel_drive'))
+        for ram in car.get('ram', []):
+            if 'revs' in ram:
+                assert has_wheel_drive, f"ram '{ram['name']}' has revs without [[wheel_drive]] on {spec.id}"
+        for body in car.get('body', []):
+            if 'cut' in body:
+                for forbidden in ('damping', 'friction', 'solver', 'sleep'):
+                    assert forbidden not in body, f"cutting body '{body['name']}' cannot state {forbidden} on {spec.id}"
+            else:
+                g_flags = {sh.get('ground', True) for sh in body.get('shape', [])}
+                assert len(g_flags) <= 1, f"non-cutting body '{body['name']}' shapes disagree on ground on {spec.id}"
+        if 'tow_eye' in car and car.get('axle'):
+            mean_z = sum(a['z'] for a in car['axle']) / len(car['axle'])
+            assert abs(mean_z) < 0.001, f"towed machine '{spec.id}' tyres mean z={mean_z:.4f} must be 0 within 1 mm"
+        if spec.trailer:
+            verify_trailer(car, spec)
+            continue
         verify_vehicle(car, spec)
 
         # Shared engine / voice / driver contracts (modulo lift-shifted snorkel flood height)
@@ -204,7 +229,7 @@ def check():
         assert car['engine'] == expected_engine
         for component in ('engine_voice', 'drive_voice', 'horn', 'driver', 'wipers', 'key_fob', 'tell_tale', 'rings'):
             assert car[component] == old[component], f'{spec.id}: mismatch in {component}'
-        if not spec.crane:
+        if not (spec.crane or spec.tipper or spec.plow):
             assert car['control'] == old['control']
 
         angle = approach(car)
@@ -221,11 +246,69 @@ def check():
         print(f'PASS geometric approach {baseline:.1f} -> {angle:.1f} deg, with 75 mm compression: {compressed:.1f} deg')
 
 
+def verify_trailer(car, spec):
+    model = car['model']
+    rig = table(model['rig'])
+    assert car['scripts'] == {'step': 'trailer_step.luau'}
+    assert (MOD / 'trailer_step.luau').is_file()
+    assert model['file'] == spec.file + '.mesh' and model['rig'] == spec.rig
+    assert model['walk'] == spec.file + '.walk.toml' and model['coarse'] == spec.file + '.coarse'
+    assert model['walk_bodies'] == ['frame'] and model['axes'] == ['left', 'up', 'forward']
+    assert 'seat' not in car and 'engine' not in car and 'road_drive' not in car
+
+    mesh_bytes = (MOD / model['file']).read_bytes()
+    parts, geo, paints = decode(mesh_bytes, expected_slots={0, 6, 7, 10}, require_mirrors=False)
+    assert paints == list(PAINTS) == list(model['paint'])
+    check_walk(model['walk'], mesh_bytes, spec)
+    check_coarse(model['coarse'], mesh_bytes)
+
+    eye = car['tow_eye']
+    assert eye['like'] == 'trailer' and eye['jack'] == 'jack'
+    assert np.allclose(eye['eye'], [0.0, 0.595, 3.55])
+    assert car['deck'] == {'body': 'frame'}
+
+    bodies = {b['name']: b for b in car['body']}
+    assert set(bodies) == {'frame', 'jack_leg', 'ramps'}
+    assert 'mass' not in bodies['jack_leg']
+    joints = {j['name']: j for j in car['joint']}
+    assert joints['jack']['posed'] is True and joints['jack']['kind'] == 'slider'
+    assert joints['ramps']['kind'] == 'hinge' and joints['ramps']['min_deg'] <= -115.0 and joints['ramps']['max_deg'] == 0.0
+    rams = {r['name']: r for r in car['ram']}
+    assert rams['ramps_ram']['pump'] == 'outlets' and rams['jack_ram']['pump'] == 'hand'
+
+    state_slots = len(car['joint']) + len(car.get('value', [])) + 2 * len(car.get('bogie', []))
+    assert state_slots <= 32
+
+    assert len(rig['road_wheel']) == 4 and len(rig['rigid_axle']) == 2
+    assert len(rig['beam']) == 2 and len(rig['pinned_ram']) == 2
+    for row in rig['rigid_axle']:
+        assert row['part'] in geo
+    for row in rig['beam']:
+        assert row['part'] in geo
+    for row in rig['pinned_ram']:
+        assert row['barrel'] in geo and row['rod'] in geo
+
+    # 6 swinging side tie-down shackles with _face pointing INTO the side rails
+    assert len(car['recovery']) == 6
+    for rec in car['recovery']:
+        rname = rec['ring']
+        assert rname in geo
+        for suf in ('_tip', '_hinge', '_face'):
+            assert rname + suf in parts
+        face_dx = parts[rname + '_face'][0] - parts[rname][0]
+        if rec['side'] == 'left':
+            assert face_dx < -0.05
+        else:
+            assert face_dx > 0.05
+    print(f'PASS trailer tow_eye 0.595 m, outlets ramps, auto-jack, 6 rings and {state_slots}/32 state slots')
+
+
 def verify_vehicle(car, spec):
     model = car['model']
     rig = table(model['rig'])
+    expected_step = 'crane_step.luau' if spec.crane else 'plow_step.luau' if spec.plow else 'doors_step.luau'
     expected_scripts = {
-        'step': 'crane_step.luau' if spec.crane else 'doors_step.luau',
+        'step': expected_step,
         'render': 'snowcat.luau' if spec.pods else 'engine_load.luau',
         'cab': 'cab.luau',
     }
@@ -271,25 +354,70 @@ def verify_vehicle(car, spec):
     frame = car['body'][0]
     main = geo[frame['part']]
     assert frame['name'] == 'frame'
-    if not spec.crane:
-        assert len(car['body']) == 1
-    else:
+    cab_only = spec.crane or spec.tipper
+    if spec.crane:
         assert len(car['body']) == 11 and len(car['joint']) == 10 and len(car['ram']) == 10
         assert car['deck'] == {'body': 'frame'}
         assert len(rig['pinned_ram']) == 1
         assert len(rig['cylinder']) == 1 and math.isclose(rig['cylinder'][0]['barrel_length_m'], 0.04, abs_tol=1e-6)
+        assert len(car['hose']) == 4 and sum(h['length'] for h in car['hose']) < 64.0
+        assert len(car['pump_voice']) == 1 and len(car['ram_voice']) == 1 and len(car['jolt_voice']) == 1
+    elif spec.tipper:
+        assert len(car['body']) == 2 and len(car['joint']) == 1 and len(car['ram']) == 1
+        assert car['container'][0]['sells'] is True and car['container'][0]['tip'] == 'tip'
+        assert car['tailgate'][0]['part'] == 'tailgate' and 'tailgate' in geo
+        assert len(rig['telescope']) == 1 and len(rig['telescope'][0]['parts']) == 4
+        assert len(rig['posed']) == 1 and rig['posed'][0]['part'] == 'tailgate'
+        assert len(car['hose']) == 2 and sum(h['length'] for h in car['hose']) < 64.0
+        assert len(car['bed_voice']) == 1 and len(car['pump_voice']) == 1 and len(car['jolt_voice']) == 1
+        assert 'ram_voice' not in car
+        for shared_k in ('klonk_pitch', 'bang_from', 'bang_hard'):
+            assert car['bed_voice'][0][shared_k] == car['jolt_voice'][0][shared_k]
+    elif spec.plow:
+        assert len(car['body']) == 3 and len(car['joint']) == 2 and len(car['ram']) == 3
+        assert len(car['grade_hold']) == 1 and len(car['screen']) == 1 and len(car['light_bar']) == 2
+        assert 'cab_grade' in geo and 'cab_grade_rev' in geo and 'cab_grade_rev_axis' in parts
+        assert len(rig['pinned_ram']) == 3
+        assert len(car['hose']) == 4 and sum(h['length'] for h in car['hose']) < 64.0
+        assert len(car['pump_voice']) == 1 and len(car['ram_voice']) == 1 and len(car['jolt_voice']) == 1
+    else:
+        assert len(car['body']) == 1
+        assert len(car['jolt_voice']) == 1
+
+    # Verify live solid axles, spinning driveshafts & tandem walking beams on all wheeled vehicles
+    if not spec.pods:
+        assert len(rig['rigid_axle']) == len(spec.axles)
+        for row in rig['rigid_axle']:
+            assert row['part'] in geo
+        expected_shafts = 3 if spec.extension else 2
+        assert len(rig['driveshaft']) == expected_shafts
+        for row in rig['driveshaft']:
+            assert row['tube'] in geo and row['slip'] in geo
+            for st in row.get('stubs', []):
+                assert st in geo
+        if spec.extension:
+            assert len(rig['beam']) == 2
+            for row in rig['beam']:
+                assert row['part'] in geo
+        else:
+            assert 'beam' not in rig
+
+    # Verify all [[hose]] part names exist in DIGM
+    for h in car.get('hose', []):
+        assert h['from'] in parts and h['to'] in parts
 
     # State slot cap check (Dirt Town hard limit: <= 32 slots).
     joints = car.get('joint', [])
+    joint_axes = sum(len(j['axes']) if j['kind'] == 'gimbal' else 1 for j in joints)
     values = car.get('value', [])
     bogies = car.get('bogie', [])
-    state_slots = len(joints) + len(values) + len(car['road_drive']) + 2 * len(bogies)
+    state_slots = joint_axes + len(values) + len(car['road_drive']) + 2 * len(bogies)
     assert state_slots <= 32, f'State slot overflow ({state_slots} > 32) on {spec.id}'
 
     driver, = car['driver']
     seat, = car['seat']
     assert driver['seat'] == seat['name'] and driver['on'] == seat['part']
-    assert len(car['passenger_seat']) == (1 if spec.crane else 3)
+    assert len(car['passenger_seat']) == (1 if cab_only else 3)
     assert seat['part'] in parts and seat['body'] == frame['name']
     for ref in driver['hands'] + driver['feet']:
         assert ref['part'] in geo and ref['part'] + '_' + ref['mark'] in parts
@@ -300,7 +428,7 @@ def verify_vehicle(car, spec):
     assert all(any(g.startswith(pref) for g in geo) for pref in model['inside'])
     assert all(any(g.startswith(pref) for g in geo) for pref in model['lit'])
     # Opening panels + wipers + key fobs + telltales + tow rings must exist and not collide with inside prefixes.
-    rear_panel_part = 'tool_box' if spec.crane else 'door_rear'
+    rear_panel_part = 'tool_box' if cab_only else 'door_rear'
     for panel_part in ('hood', 'door_fl', 'door_fr', rear_panel_part):
         assert panel_part in geo and panel_part + '_axis' in parts
         assert not any(panel_part.startswith(pref) for pref in model['inside'])
@@ -377,7 +505,7 @@ def verify_vehicle(car, spec):
     if spec.extension:
         assert len(bogies) == 1 and bogies[0]['axles'] == drive['axles'][1:] == ['middle', 'rear']
         extra = spec.extension * 0.5 * math.sin(math.radians(bogies[0]['pitch_max_deg']))
-        arch_ceiling = 1.055 if spec.crane else 0.969
+        arch_ceiling = 1.055 if cab_only else 0.969
         assert car['axle'][1]['y'] - w['suspension_min'] + w['radius'] + extra + 0.01 < arch_ceiling + spec.lift
     for front_ax, back_ax in zip(car['axle'], car['axle'][1:]):
         assert front_ax['z'] - back_ax['z'] > w['radius'] * 2 + 0.12
@@ -417,7 +545,7 @@ def verify_vehicle(car, spec):
             relative = geo[name] - parts[name]
             r = np.linalg.norm(relative[:, 1:], axis=1).max()
             assert abs(r - w['radius']) < 0.003 and abs(np.ptp(relative[:, 0]) - w['width']) < 0.01
-            ceiling = 1.055 if (spec.crane and axle['z'] < 0) else 0.969
+            ceiling = 1.055 if (cab_only and axle['z'] < 0) else 0.969
             assert axle['y'] - w['suspension_min'] + r < ceiling + spec.lift
         static = axle['y'] - w['suspension_max'] + 9.81 / (2 * math.pi * w['suspension_freq']) ** 2
         assert abs(static - w['radius']) < 0.01
@@ -440,51 +568,56 @@ def verify_vehicle(car, spec):
             assert bot[1] > y + 0.21
     print('PASS physical hitch, HQ drawbar, trailer hydraulic outlet and clearance')
 
-    winch = car['winch']
-    check_input(winch['lever'], 'axis', 'R / F')
-    assert controls['reel']['ends'] == ['pay out', 'reel in']
-    assert 5000 <= winch['rated'] <= 200000 and 3 <= winch['max_length'] <= 60
-    assert 0.02 <= winch['rate'] <= 1 and winch['rate'] < winch['free_rate'] <= 3
-    assert winch['mount'][2] > main[:, 2].max() and abs(winch['mount'][0]) < 1e-6
-    assert np.allclose(parts['fairlead'], winch['mount'])
-    assert winch['mount'][1] - winch['home_m'] > 0.30
-    gap = geo['fairlead'] - winch['mount']
-    guide = gap[(abs(gap[:, 0]) < 0.136) & (gap[:, 2] > -0.04)]
-    assert len(guide) > 0 and guide[:, 1].min() < -0.05 and guide[:, 1].max() > 0.05
-    assert np.linalg.norm(guide[:, :2], axis=1).min() > winch['rope_radius'] * 3
-    for sign in (-1, 1):
-        ends = gap[
-            np.isclose(abs(gap[:, 0]), 0.1335)
-            & (abs(gap[:, 1] - sign * 0.047) < 0.018)
-            & (abs(gap[:, 2] + 0.032) < 0.018)
-        ]
-        assert ends[:, 0].min() < -0.13 and ends[:, 0].max() > 0.13
-        assert np.allclose(ends.mean(axis=0), [0, sign * 0.047, -0.032], atol=0.001)
-    assert np.linalg.norm(main - winch['remote_mount'], axis=1).min() < 0.09
+    if not spec.plow:
+        winch = car['winch']
+        check_input(winch['lever'], 'axis', 'R / F')
+        assert controls['reel']['ends'] == ['pay out', 'reel in']
+        assert 5000 <= winch['rated'] <= 200000 and 3 <= winch['max_length'] <= 60
+        assert 0.02 <= winch['rate'] <= 1 and winch['rate'] < winch['free_rate'] <= 3
+        assert winch['mount'][2] > main[:, 2].max() and abs(winch['mount'][0]) < 1e-6
+        assert np.allclose(parts['fairlead'], winch['mount'])
+        assert winch['mount'][1] - winch['home_m'] > 0.30
+        gap = geo['fairlead'] - winch['mount']
+        guide = gap[(abs(gap[:, 0]) < 0.136) & (gap[:, 2] > -0.04)]
+        assert len(guide) > 0 and guide[:, 1].min() < -0.05 and guide[:, 1].max() > 0.05
+        assert np.linalg.norm(guide[:, :2], axis=1).min() > winch['rope_radius'] * 3
+        for sign in (-1, 1):
+            ends = gap[
+                np.isclose(abs(gap[:, 0]), 0.1335)
+                & (abs(gap[:, 1] - sign * 0.047) < 0.018)
+                & (abs(gap[:, 2] + 0.032) < 0.018)
+            ]
+            assert ends[:, 0].min() < -0.13 and ends[:, 0].max() > 0.13
+            assert np.allclose(ends.mean(axis=0), [0, sign * 0.047, -0.032], atol=0.001)
+        assert np.linalg.norm(main - winch['remote_mount'], axis=1).min() < 0.09
+    else:
+        assert 'winch' not in car and 'reel' not in controls and 'fairlead' not in parts
     assert {r['side'] for r in car['recovery']} == {'front', 'rear'}
-    print('PASS front fairlead, remote cradle, 54 kN / 30 m winch and recovery points')
+    print('PASS front bumper/winch/plow interface and recovery points')
 
     badge = geo['grille_badge'] - [0, spec.lift, 0]
     assert np.allclose(parts['grille_badge'], [0, 1.017 + spec.lift, 2.232], rtol=0, atol=1e-6)
     assert np.allclose([badge[:, 1].min(), badge[:, 1].max()], [0.896, 1.138], atol=1e-5)
-    assert np.allclose(winch['mount'], spec.winch) and winch['home_m'] == 0.18
     visible = badge[badge[:, 2] > 2.229]
     assert len(visible) > 400 and np.ptp(visible[:, 0]) > 0.22
     assert np.max(np.abs(visible[:, 0])) < 0.12
-    oversize_top = winch['mount'][1] - spec.lift + 0.39
-    assert badge[:, 1].min() > oversize_top and geo['fairlead'][:, 1].max() < 0.75 + spec.lift
-    top = 0.810
-    depth = winch['mount'][2] + 0.095 - visible[:, 2]
+    if not spec.plow:
+        winch = car['winch']
+        assert np.allclose(winch['mount'], spec.winch) and winch['home_m'] == 0.18
+        oversize_top = winch['mount'][1] - spec.lift + 0.39
+        assert badge[:, 1].min() > oversize_top and geo['fairlead'][:, 1].max() < 0.75 + spec.lift
+        top = 0.810
+        depth = winch['mount'][2] + 0.095 - visible[:, 2]
 
-    def projected_gap(deg):
-        return np.min(visible[:, 1] - top - depth * math.tan(math.radians(deg)))
+        def projected_gap(deg):
+            return np.min(visible[:, 1] - top - depth * math.tan(math.radians(deg)))
 
-    assert projected_gap(15) > 0.035 and projected_gap(20) > 0.020
-    if not spec.crane:
+        assert projected_gap(15) > 0.035 and projected_gap(20) > 0.020
+        print(f'PASS grille centre 1017 mm; estimated clearance at 20 deg: {projected_gap(20) * 1000:.1f} mm')
+    if not cab_only:
         plate = geo['rear_plate'] - [0, spec.lift, -spec.extension]
         assert plate[:, 0].min() > -0.53 and plate[:, 0].max() < -0.16 and plate[:, 1].min() > 0.76
         assert np.linalg.norm(plate[:, :2] - [0.105, 1.311], axis=1).min() > 0.46
-    print(f'PASS grille centre 1017 mm; estimated clearance at 20 deg: {projected_gap(20) * 1000:.1f} mm')
 
 
 if __name__ == '__main__':

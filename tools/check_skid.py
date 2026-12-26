@@ -79,8 +79,22 @@ def _check_pair(body, wheel, tag):
 def inspect_car(key):
     car = table(key + '.toml')
     buf = (MOD / car['model']['file']).read_bytes()
-    parts, _, _ = decode(buf)
+    is_trailer = 'tow_eye' in car
+    parts, _, _ = decode(
+        buf,
+        expected_slots={0, 6, 7, 10} if is_trailer else {0, 5, 6, 7, 10, 11},
+        require_mirrors=not is_trailer,
+    )
     body_all = np.vstack(list(triangles(buf, parts, 'body')))
+    if is_trailer:
+        span = abs(car['axle'][0]['z'] - car['axle'][1]['z'])
+        bogie_extra = span * 0.5 * math.sin(math.radians(car['bogie'][0]['pitch_max_deg']))
+        for name, ax_idx in (('fl', 0), ('fr', 0), ('rl', 1), ('rr', 1)):
+            tyres = np.vstack(list(triangles(buf, parts, name)))
+            for b in (0.0, bogie_extra):
+                _check_pair(body_all, tyres + [0, b, 0], (key, name, 'trailer_bogie', b))
+        print('PASS', key, 'tandem trailer tyres clear deck and mudguards across bogie pitch')
+        return
     body_front = body_all[body_all[:, :, 2].max(1) > 1.8]
     steer_max = car['road_drive'][0]['steer_max_deg']
     is_pods = any(k.startswith('pod_fl') for k in parts)
@@ -144,5 +158,5 @@ def inspect_car(key):
 
 
 if __name__ == '__main__':
-    for key in ('g350d', 'lift', 'tracks', 'six', 'crane'):
+    for key in ('g350d', 'lift', 'tracks', 'six', 'crane', 'tipper', 'plow', 'trailer'):
         inspect_car(key)

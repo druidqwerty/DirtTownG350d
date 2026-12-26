@@ -888,6 +888,55 @@ def crane_vehicle_patch(d: dict, spec) -> dict:
     ):
         d['lamp'].append(work_lamp)
 
+    # 12. Flexible braided hydraulic hoses (turret -> boom & turret -> lift cylinder barrel;
+    # all mounted above the rotary swivel so +/-175 deg slewing never twists or tangles hoses).
+    d['hose_look'] = {
+        'pitch': 0.042,
+        'gap': 0.24,
+        'handle': 0.58,
+        'color': [0.062, 0.066, 0.072],
+        'guard_color': [0.165, 0.175, 0.190],
+    }
+    d['hose'] = [
+        {
+            'from': 'crane_turret', 'at': [0.16, 0.44, -0.06], 'out': [0.15, 0.90, -0.40],
+            'to': 'crane_boom', 'to_at': [0.15, 0.08, -0.45], 'to_out': [0.0, 0.0, 1.0],
+            'length': 0.92, 'radius': 0.011, 'guard': True,
+        },
+        {
+            'from': 'crane_turret', 'at': [0.19, 0.40, -0.06], 'out': [0.20, 0.88, -0.42],
+            'to': 'crane_boom', 'to_at': [0.15, 0.05, -0.52], 'to_out': [0.0, 0.0, 1.0],
+            'length': 0.98, 'radius': 0.011, 'guard': True,
+        },
+        {
+            'from': 'crane_turret', 'at': [-0.22, 0.28, -0.06], 'out': [-0.20, 0.40, -0.89],
+            'to': 'crane_cyl_barrel', 'to_at': [0.06, 0.0, 0.14], 'to_out': [-0.80, 0.30, -0.52],
+            'length': 0.58, 'radius': 0.010, 'guard': True,
+        },
+        {
+            'from': 'crane_turret', 'at': [-0.22, 0.34, -0.06], 'out': [-0.18, 0.45, -0.87],
+            'to': 'crane_cyl_barrel', 'to_at': [0.06, 0.0, 0.68], 'to_out': [-0.80, 0.25, -0.54],
+            'length': 1.02, 'radius': 0.010, 'guard': True,
+        },
+    ]
+
+    # 13. Native hydraulic pump relief & boom ram flow audio
+    d['pump_voice'] = [
+        {
+            'pump': 'hydraulics',
+            'whine': False,
+            'relief': {'file': 'g350d_hyd_relief.wav', 'gain': 0.24, 'pitch': 1.0},
+        },
+    ]
+    d['ram_voice'] = [
+        {
+            'ram': 'boom_ram',
+            'hydraulic_raise': 'g350d_hyd_raise.wav',
+            'hydraulic_lower': 'g350d_hyd_lower.wav',
+            'hydraulic_gain': 0.22,
+        },
+    ]
+
     return d
 
 

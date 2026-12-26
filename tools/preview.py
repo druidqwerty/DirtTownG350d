@@ -26,8 +26,11 @@ PAINT_STYLES = {
     'rack': ((0.125, 0.140, 0.152), 0.55, 0.42),
     'rims': ((0.210, 0.230, 0.245), 0.78, 0.30),
 }
-DIAL_PARTS = {'cab_dial', 'cab_needle_speed', 'cab_needle_rev'}
-RISE_BY_VARIANT = {'g350d': 0.08, 'tracks': 0.235, 'lift': 0.25, 'six': 0.17, 'crane': 0.17}
+DIAL_PARTS = {'cab_dial', 'cab_needle_speed', 'cab_needle_rev', 'cab_grade', 'cab_grade_rev'}
+RISE_BY_VARIANT = {
+    'g350d': 0.08, 'tracks': 0.235, 'lift': 0.25, 'six': 0.17,
+    'crane': 0.17, 'tipper': 0.17, 'plow': 0.17, 'trailer': 0.0,
+}
 
 
 def parse_digm_v4(blob: bytes):
@@ -250,6 +253,128 @@ def _pose_crane_work(part_map, dy: float):
     return snap
 
 
+def _pose_tipper_work(part_map, dy: float):
+    """Pose 6x6 Heavy Tipper dumping at 44 deg with open tailgate & extended 4-stage telescope."""
+    names = ['bed', 'tailgate', 'tip_barrel', 'tip_stage2', 'tip_stage1', 'tip_plunger']
+    snap = _snapshot_objects(part_map.get(n) for n in names)
+
+    tip_deg = 44.0
+    q_bed = Quaternion((1.0, 0.0, 0.0), radians(-tip_deg))
+    bed = part_map.get('bed')
+    bed_piv = bed.location.copy() if bed is not None else Vector(conv((0.0, 1.18 + dy, -3.40)))
+    if bed is not None:
+        bed.rotation_mode = 'QUATERNION'
+        bed.rotation_quaternion = q_bed
+
+    tg = part_map.get('tailgate')
+    if tg is not None:
+        tg_rest = tg.location.copy()
+        tg.location = bed_piv + q_bed @ (tg_rest - bed_piv)
+        tg.rotation_mode = 'QUATERNION'
+        # Gravity keeps the hinged tailgate nearly vertical while the bed tips to 44 deg.
+        tg.rotation_quaternion = Quaternion((1.0, 0.0, 0.0), radians(-4.0))
+
+    p_base = Vector(conv((0.0, 0.70 + dy, -0.48)))
+    p_top_rest = Vector(conv((0.0, 1.56 + dy, -0.52)))
+    p_top = bed_piv + q_bed @ (p_top_rest - bed_piv)
+    delta = p_top - p_base
+    dist = delta.length
+    dir_v = delta.normalized()
+    q_cyl = Vector((0.0, -1.0, 0.0)).rotation_difference(dir_v)
+    stage_names = ('tip_barrel', 'tip_stage2', 'tip_stage1', 'tip_plunger')
+    step = max(0.0, (dist - 0.84) / 3.0)
+    for i, sname in enumerate(stage_names):
+        sob = part_map.get(sname)
+        if sob is not None:
+            sob.location = p_base + dir_v * (i * step)
+            sob.rotation_mode = 'QUATERNION'
+            sob.rotation_quaternion = q_cyl
+
+    bpy.context.view_layer.update()
+    return snap
+
+
+def _pose_plow_work(part_map, dy: float):
+    """Pose 4x4 Utility Plow lowered onto grade and angled 22 deg left with live cylinders."""
+    names = [
+        'push', 'blade_swivel', 'blade',
+        'plow_lift_barrel', 'plow_lift_rod',
+        'plow_ang_l_barrel', 'plow_ang_l_rod',
+        'plow_ang_r_barrel', 'plow_ang_r_rod',
+    ]
+    snap = _snapshot_objects(part_map.get(n) for n in names)
+
+    lift_deg = -8.5
+    ang_deg = 22.0
+    q_lift = Quaternion((1.0, 0.0, 0.0), radians(-lift_deg))
+    q_ang = Quaternion((0.0, 0.0, 1.0), radians(ang_deg))
+
+    push = part_map.get('push')
+    push_piv = push.location.copy() if push is not None else Vector(conv((0.0, 0.48 + dy, 1.82)))
+    if push is not None:
+        push.rotation_mode = 'QUATERNION'
+        push.rotation_quaternion = q_lift
+
+    swiv = part_map.get('blade_swivel')
+    if swiv is not None:
+        swiv.rotation_mode = 'QUATERNION'
+        swiv.rotation_quaternion = q_ang
+
+    blade = part_map.get('blade')
+    if blade is not None:
+        b_rest = blade.location.copy()
+        blade.location = push_piv + q_lift @ (b_rest - push_piv)
+        blade.rotation_mode = 'QUATERNION'
+        blade.rotation_quaternion = q_lift @ q_ang
+
+    bpy.context.view_layer.update()
+    for b_nm, r_nm, ln in (
+        ('plow_lift_barrel', 'plow_lift_rod', 0.44),
+        ('plow_ang_l_barrel', 'plow_ang_l_rod', 0.45),
+        ('plow_ang_r_barrel', 'plow_ang_r_rod', 0.45),
+    ):
+        ob_b, ob_r = part_map.get(b_nm), part_map.get(r_nm)
+        if ob_b is not None and ob_r is not None:
+            pb = ob_b.matrix_world @ Vector((0.0, 0.0, 0.0))
+            pr = ob_r.matrix_world @ Vector((0.0, 0.0, 0.0))
+            _aim_dt_z(ob_b, pr, 0.0)
+            _aim_dt_z(ob_r, pb, 0.0)
+
+    bpy.context.view_layer.update()
+    return snap
+
+
+def _pose_trailer_work(part_map):
+    """Pose Expedition Ramp Trailer with hydraulic loading ramps lowered and landing jack down."""
+    names = [
+        'ramps', 'jack_leg',
+        'ramp_cyl_l_barrel', 'ramp_cyl_l_rod',
+        'ramp_cyl_r_barrel', 'ramp_cyl_r_rod',
+    ]
+    snap = _snapshot_objects(part_map.get(n) for n in names)
+
+    ramps = part_map.get('ramps')
+    if ramps is not None:
+        ramps.rotation_mode = 'QUATERNION'
+        ramps.rotation_quaternion = Quaternion((1.0, 0.0, 0.0), radians(-115.0))
+    jk = part_map.get('jack_leg')
+    if jk is not None:
+        jk.location = jk.location + Vector((0.0, 0.0, -0.340))
+
+    bpy.context.view_layer.update()
+    for side in ('l', 'r'):
+        ob_b = part_map.get(f'ramp_cyl_{side}_barrel')
+        ob_r = part_map.get(f'ramp_cyl_{side}_rod')
+        if ob_b is not None and ob_r is not None:
+            pb = ob_b.matrix_world @ Vector((0.0, 0.0, 0.0))
+            pr = ob_r.matrix_world @ Vector((0.0, 0.0, 0.0))
+            _aim_dt_z(ob_b, pr, 0.0)
+            _aim_dt_z(ob_r, pb, 0.0)
+
+    bpy.context.view_layer.update()
+    return snap
+
+
 conf = tomllib.loads((folder / (variant + '.toml')).read_text('utf8'))['model']
 blob = (folder / conf['file']).read_bytes()
 nn, nd, nv, ni, po, vo, io, paint_names, prim_paint_area = parse_digm_v4(blob)
@@ -392,6 +517,46 @@ for i in range(nd):
     mesh.polygons.foreach_set('use_smooth', np.ones(len(ids), dtype=bool))
     mesh.normals_split_custom_set_from_vertices(conv(verts[:, 3:6]).tolist())
 
+# Aim rig-driven parts (driveshafts, pinned rams, cables, 4-stage hoist) in rest pose just like Dirt Town.
+bpy.context.view_layer.update()
+for _a, _b in (
+    ('shaft_f', 'shaft_f_pin'),
+    ('shaft_r', 'shaft_r_pin'),
+    ('shaft_inter', 'shaft_inter_pin'),
+    ('crane_cyl_barrel', 'crane_cyl_rod'),
+    ('plow_lift_barrel', 'plow_lift_rod'),
+    ('plow_ang_l_barrel', 'plow_ang_l_rod'),
+    ('plow_ang_r_barrel', 'plow_ang_r_rod'),
+    ('ramp_cyl_l_barrel', 'ramp_cyl_l_rod'),
+    ('ramp_cyl_r_barrel', 'ramp_cyl_r_rod'),
+):
+    _oa, _ob = part_map.get(_a), part_map.get(_b)
+    if _oa is not None and _ob is not None:
+        _pa = _oa.matrix_world @ Vector((0.0, 0.0, 0.0))
+        _pb = _ob.matrix_world @ Vector((0.0, 0.0, 0.0))
+        _aim_dt_z(_oa, _pb, 0.0)
+        _aim_dt_z(_ob, _pa, 0.0)
+if variant == 'crane':
+    _hk = part_map.get('crane_hook')
+    _cb, _cs = part_map.get('crane_cable_barrel'), part_map.get('crane_cable_shaft')
+    if _hk is not None and _cb is not None and _cs is not None:
+        _pt = (_hk.matrix_world @ Vector((0.0, 0.0, 0.0))) + Vector((0.0, 0.0, 0.12))
+        _aim_dt_z(_cb, _pt, 0.0)
+        _aim_dt_z(_cs, _pt, 1.0)
+elif variant == 'tipper':
+    _dy_t = RISE_BY_VARIANT['tipper']
+    _pb = Vector(conv((0.0, 0.70 + _dy_t, -0.48)))
+    _pt = Vector(conv((0.0, 1.56 + _dy_t, -0.52)))
+    _dv = (_pt - _pb).normalized()
+    _qt = Vector((0.0, -1.0, 0.0)).rotation_difference(_dv)
+    for _sn in ('tip_barrel', 'tip_stage2', 'tip_stage1', 'tip_plunger'):
+        _so = part_map.get(_sn)
+        if _so is not None:
+            _so.location = _pb.copy()
+            _so.rotation_mode = 'QUATERNION'
+            _so.rotation_quaternion = _qt
+bpy.context.view_layer.update()
+
 bpy.ops.mesh.primitive_plane_add(size=1000, location=(0, 0, 0.003))
 bpy.context.object.data.materials.append(material('Studio floor', (0.59, 0.623, 0.63), 0.04, 0.62))
 
@@ -439,7 +604,7 @@ cam = bpy.context.object
 scene.camera = cam
 cam.data.lens = 56
 
-length = 1.18 if variant in ('six', 'crane') else 0.0
+length = 1.18 if variant in ('six', 'crane', 'tipper') else 0.0
 rise = RISE_BY_VARIANT[variant]
 views = [('front', (5.95, -8.4, 3.17)), ('rear', (-6.8, 7.9, 3.35))]
 if variant == 'g350d':
@@ -452,9 +617,15 @@ if variant == 'g350d':
         ('night', (5.95, -8.4, 3.10)),
     ]
 else:
-    views.append(('side', (10.7, 0.1, 2.56)))
+    views.append(('side', (12.4, -0.45, 2.56) if variant == 'trailer' else (10.7, 0.1, 2.56)))
     if variant == 'crane':
         views.append(('work', (8.40, 6.40, 3.60)))
+    elif variant == 'tipper':
+        views.append(('work', (-8.10, 8.60, 2.55)))
+    elif variant == 'plow':
+        views.append(('work', (6.90, -9.20, 2.05)))
+    elif variant == 'trailer':
+        views.append(('work', (-7.40, 7.80, 2.15)))
 
 
 def set_day_night(night: bool):
@@ -521,14 +692,27 @@ for name, pos in views:
         cam.location = ctr + (Vector(pos) - Vector((0.0, 0.08, 1.074)))
         aim(cam, ctr)
     elif name == 'work':
-        pose_snap = _pose_crane_work(part_map, rise)
-        cam.data.lens = 42
-        ctr = Vector((0.15, 0.72 + length * 0.5, 1.92 + rise * 0.66))
+        if variant == 'crane':
+            pose_snap = _pose_crane_work(part_map, rise)
+            cam.data.lens = 42
+            ctr = Vector((0.15, 0.72 + length * 0.5, 1.92 + rise * 0.66))
+        elif variant == 'tipper':
+            pose_snap = _pose_tipper_work(part_map, rise)
+            cam.data.lens = 40
+            ctr = Vector((0.0, 0.55 + length * 0.5, 1.85 + rise * 0.66))
+        elif variant == 'plow':
+            pose_snap = _pose_plow_work(part_map, rise)
+            cam.data.lens = 46
+            ctr = Vector((0.0, -0.55, 1.06 + rise * 0.66))
+        else:
+            pose_snap = _pose_trailer_work(part_map)
+            cam.data.lens = 43
+            ctr = Vector((0.0, 0.35, 0.85))
         cam.location = ctr + Vector(pos)
         aim(cam, ctr)
     else:
-        ctr = Vector((0.0, 0.08 + length / 2.0, 1.074 + rise * 0.66))
-        scale_dist = 1.0 + length * 0.157 + (0.045 if variant == 'tracks' else 0.0)
+        ctr = Vector((0.0, (-0.38 if variant == 'plow' else -0.25 if variant == 'trailer' else 0.08) + length / 2.0, 1.074 + rise * 0.66))
+        scale_dist = 1.0 + length * 0.157 + (0.045 if variant == 'tracks' else 0.11 if variant == 'plow' else 0.06 if variant == 'trailer' else 0.0)
         cam.location = ctr + (Vector(pos) - Vector((0.0, 0.08, 1.074))) * scale_dist
         aim(cam, ctr)
 

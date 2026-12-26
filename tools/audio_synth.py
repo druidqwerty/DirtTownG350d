@@ -110,11 +110,113 @@ def _synth_park(sample_rate: int = SAMPLE_RATE, duration: float = 0.26) -> np.nd
     return sig
 
 
-def generate_audio(dst_dir: Path) -> tuple[Path, Path]:
+def _synth_hyd_loop(base_hz: float, hiss_gain: float, seed: int, duration: float = 1.20) -> np.ndarray:
+    """Seamless periodic hydraulic pump / spool flow loop (zero click at wrap)."""
+    n = int(round(SAMPLE_RATE * duration))
+    # Snap harmonics to exact integer cycles over the loop duration for clickless looping.
+    t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
+    f0 = max(1, int(round(base_hz * duration))) / duration
+    sig = np.zeros(n, dtype=np.float64)
+    for k, amp, ph in ((1, 0.55, 0.0), (2, 0.34, 0.7), (3, 0.22, 1.4), (5, 0.12, 2.3), (7, 0.06, 0.4)):
+        sig += amp * np.sin(2.0 * np.pi * (f0 * k) * t + ph)
+    # Periodic band-limited hydraulic oil hiss via FFT spectrum synthesis (inherently seamless!).
+    rng = np.random.default_rng(seed)
+    freqs = np.fft.rfftfreq(n, d=1.0 / SAMPLE_RATE)
+    mag = np.exp(-0.5 * ((freqs - 1450.0) / 720.0) ** 2) + 0.45 * np.exp(-0.5 * ((freqs - 3200.0) / 950.0) ** 2)
+    mag[0] = 0.0
+    phases = rng.uniform(0.0, 2.0 * np.pi, size=freqs.shape)
+    hiss = np.fft.irfft(mag * np.exp(1j * phases), n=n)
+    hiss /= max(float(np.max(np.abs(hiss))), 1e-9)
+    sig = 0.48 * (sig / max(float(np.max(np.abs(sig))), 1e-9)) + hiss_gain * hiss
+    sig -= np.mean(sig)
+    peak = float(np.max(np.abs(sig)))
+    if peak > 0.0:
+        sig *= 0.52 / peak
+    return sig
+
+
+def _synth_hyd_relief(duration: float = 0.85) -> np.ndarray:
+    """Seamless high-pressure hydraulic relief valve whistle + pressurized hiss."""
+    n = int(round(SAMPLE_RATE * duration))
+    t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
+    f_whistle = int(round(1920.0 * duration)) / duration
+    whistle = (
+        0.40 * np.sin(2.0 * np.pi * f_whistle * t)
+        + 0.22 * np.sin(2.0 * np.pi * (2.0 * f_whistle) * t + 0.5)
+    )
+    rng = np.random.default_rng(0x52454C46)
+    freqs = np.fft.rfftfreq(n, d=1.0 / SAMPLE_RATE)
+    mag = np.exp(-0.5 * ((freqs - 2600.0) / 1100.0) ** 2) + 0.55 * np.exp(-0.5 * ((freqs - 5100.0) / 1400.0) ** 2)
+    mag[0] = 0.0
+    hiss = np.fft.irfft(mag * np.exp(1j * rng.uniform(0.0, 2.0 * np.pi, size=freqs.shape)), n=n)
+    hiss /= max(float(np.max(np.abs(hiss))), 1e-9)
+    sig = 0.32 * whistle + 0.68 * hiss
+    sig -= np.mean(sig)
+    peak = float(np.max(np.abs(sig)))
+    if peak > 0.0:
+        sig *= 0.58 / peak
+    return sig
+
+
+def _synth_jolt(base_hz: float, seed: int, duration: float = 0.34) -> np.ndarray:
+    """Heavy steel ladder-frame bump / dump-bed metallic klonk."""
+    n = int(round(SAMPLE_RATE * duration))
+    t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
+    rng = np.random.default_rng(seed)
+    sig = np.zeros(n, dtype=np.float64)
+    modes = (
+        (base_hz, 0.85, 0.048),
+        (base_hz * 1.72, 0.62, 0.036),
+        (base_hz * 2.85, 0.45, 0.025),
+        (base_hz * 4.40, 0.30, 0.017),
+        (base_hz * 7.10, 0.18, 0.011),
+    )
+    for f_hz, amp, tau in modes:
+        sig += amp * np.exp(-t / tau) * np.sin(2.0 * np.pi * f_hz * t)
+    # Initial metallic strike transient + secondary rattle bounce at ~55 ms.
+    noise = rng.standard_normal(n)
+    sig += 0.38 * noise * np.exp(-t / 0.009)
+    bounce_i = int(round(0.055 * SAMPLE_RATE))
+    tb = np.maximum(0.0, t - 0.055)
+    bounce = np.where(np.arange(n) >= bounce_i, 0.28 * np.exp(-tb / 0.022) * np.sin(2.0 * np.pi * (base_hz * 2.2) * tb), 0.0)
+    sig += bounce
+    atk = max(1, int(round(0.0015 * SAMPLE_RATE)))
+    sig[:atk] *= np.linspace(0.0, 1.0, atk, endpoint=False)
+    fade_n = int(round(0.020 * SAMPLE_RATE))
+    sig[-fade_n:] *= 0.5 * (1.0 + np.cos(np.pi * np.arange(fade_n) / fade_n))
+    sig = np.tanh(sig * 0.90)
+    peak = float(np.max(np.abs(sig)))
+    if peak > 0.0:
+        sig *= 0.78 / peak
+    return sig
+
+
+AUDIO_FILES = (
+    'g350d_horn.wav',
+    'g350d_park.wav',
+    'g350d_hyd_raise.wav',
+    'g350d_hyd_lower.wav',
+    'g350d_hyd_relief.wav',
+    'g350d_jolt_1.wav',
+    'g350d_jolt_2.wav',
+)
+
+
+def generate_audio(dst_dir: Path) -> tuple[Path, ...]:
     dst = Path(dst_dir)
     dst.mkdir(parents=True, exist_ok=True)
-    horn_path = dst / 'g350d_horn.wav'
-    park_path = dst / 'g350d_park.wav'
-    _write_wav_mono16(horn_path, _synth_horn())
-    _write_wav_mono16(park_path, _synth_park())
-    return horn_path, park_path
+    outputs = (
+        ('g350d_horn.wav', _synth_horn()),
+        ('g350d_park.wav', _synth_park()),
+        ('g350d_hyd_raise.wav', _synth_hyd_loop(185.0, 0.45, 0x48594452, 1.20)),
+        ('g350d_hyd_lower.wav', _synth_hyd_loop(142.0, 0.55, 0x4859444C, 1.20)),
+        ('g350d_hyd_relief.wav', _synth_hyd_relief(0.85)),
+        ('g350d_jolt_1.wav', _synth_jolt(96.0, 0x4A4F4C31, 0.32)),
+        ('g350d_jolt_2.wav', _synth_jolt(78.0, 0x4A4F4C32, 0.36)),
+    )
+    paths = []
+    for name, samples in outputs:
+        p = dst / name
+        _write_wav_mono16(p, samples)
+        paths.append(p)
+    return tuple(paths)
