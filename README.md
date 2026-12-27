@@ -1,6 +1,6 @@
 # Mercedes-Benz G 350 d Station Wagon 4.5 · Dirt Town
 
-[![LrgPP on Boosty](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/8c3ca38cad249433101996da44c5ddcf8cc463c0/docs/banner.png)](https://boosty.to/lrgpp)
+[![LrgPP on Boosty](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/4b8a7b21c1f1be4b7eaf4ac0970ea84e00b9e529/docs/banner.png)](https://boosty.to/lrgpp)
 
 **v1.3.2 · Dirt Town 0.2.0 · Format 2** — [Русский](#русский) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) · [Published releases / Опубликованные версии](https://github.com/druidqwerty/DirtTownG350d/releases)
 
@@ -48,7 +48,7 @@ Subscribe in [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails
 
 **Save-Guard:** Compatible with existing saves. The package ID `dq_g350d_sw45` and all eight item IDs are unchanged. Back up before updating. Before removal, stow lines and chains, detach trailers, return all units to the station and save.
 
-**Verification:** Revision 10 was checked offline against all eight vehicle tables and rigs, including 32 rear light mounts, 121 steering positions per cab and simulated jack sensor failures. Driving, equipment under load and co-op still need in-game testing.
+**Verification:** Revision 10 was checked offline against all eight vehicle tables and rigs, including 32 rear light mounts, 121 steering positions per cab and simulated jack sensor failures. The station registered all eight entries on staging4. Driving, equipment under load and co-op still need in-game testing.
 
 ### Build & credits
 
@@ -100,7 +100,7 @@ Copyright © 2026 druidqwerty. MIT.
 
 **Save-Guard:** мод совместим с существующими сохранениями. ID пакета `dq_g350d_sw45` и всех восьми позиций прежние. Перед обновлением сделайте резервную копию. Перед удалением уберите тросы и цепи, отцепите прицепы, верните технику на станцию и сохранитесь.
 
-**Проверки:** Для ревизии 10 офлайн сверили таблицы и риги восьми позиций, проверили крепления 32 задних фонарей, 121 положение руля в каждой кабине и поведение домкрата при сбоях датчиков. Заезд, работу под нагрузкой и кооператив ещё нужно проверить в игре.
+**Проверки:** Для ревизии 10 офлайн сверили таблицы и риги восьми позиций, проверили крепления 32 задних фонарей, 121 положение руля в каждой кабине и поведение домкрата при сбоях датчиков. На staging4 станция зарегистрировала все восемь позиций. Заезд, работу под нагрузкой и кооператив ещё нужно проверить в игре.
 
 Неофициальный проект. Геометрия создана с нуля по фотографии; код подготовлен с помощью ИИ (Боб, Gemini 4 Neon / GPT-6.3 Astra) под руководством druidqwerty. Иллюстрации — рендеры Blender 5.3; корпус лебёдки, крюк, пульт и гибкие шланги дополнительно отрисовывает игра. Права на товарные знаки принадлежат владельцам.
 

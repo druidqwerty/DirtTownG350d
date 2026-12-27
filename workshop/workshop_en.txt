@@ -1,6 +1,6 @@
 title=Mercedes-Benz G 350 d Expedition Pack | 8 Units (Crane, Tipper, Plow, Trailer)
 visibility=public
-description=[url=https://boosty.to/lrgpp][img]https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/8c3ca38cad249433101996da44c5ddcf8cc463c0/docs/banner.png[/img][/url]
+description=[url=https://boosty.to/lrgpp][img]https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/4b8a7b21c1f1be4b7eaf4ac0970ea84e00b9e529/docs/banner.png[/img][/url]
 description=Free and open source. The code is written by an AI; the direction, the testing and the time are mine. If the mod made your game better: [url=https://boosty.to/lrgpp]support on Boosty[/url].
 description=
 description=[h1]Eight G-Class units for one job site · v1.3.2[/h1]
