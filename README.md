@@ -1,6 +1,6 @@
 # Mercedes-Benz G 350 d Station Wagon 4.5 · Dirt Town
 
-[![LrgPP on Boosty](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/8c3ca38cad249433101996da44c5ddcf8cc463c0/docs/banner.png)](https://boosty.to/lrgpp)
+[![LrgPP on Boosty](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/4b8a7b21c1f1be4b7eaf4ac0970ea84e00b9e529/docs/banner.png)](https://boosty.to/lrgpp)
 
 **v1.3.1 · Dirt Town 0.2.0 · Format 2** — [Русский](#русский) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) · [Release ZIP](https://github.com/druidqwerty/DirtTownG350d/releases/tag/v1.3.1)
 
