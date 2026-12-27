@@ -27,35 +27,43 @@ def build_cab_rig(missing_parts=(), with_hands=True):
             }
             local poses = {}
             local hands_obj = {
-                lever=function(self, name)
+                lever=function(...)
+                    assert(select('#', ...) == 2, 'hands:lever takes 1 arg')
+                    local _, name = ...
                     assert(name == 'accelerator', 'unexpected lever: ' .. tostring(name))
                     return state.accel
                 end,
-                brake=function(self)
+                brake=function(...)
+                    assert(select('#', ...) == 1, 'hands:brake takes 0 args')
                     return state.brake
                 end
             }
             local api = {
-                part=function(name)
+                part=function(...)
+                    assert(select('#', ...) == 1, 'part takes 1 arg')
+                    local name = ...
                     if missing[name] then
                         error('names no part: ' .. tostring(name))
                     end
                     return {
-                        turn=function(self, deg)
+                        turn=function(...)
+                            assert(select('#', ...) == 2, 'part:turn takes 1 arg')
+                            local _, deg = ...
                             assert(deg == deg and deg ~= math.huge and deg ~= -math.huge, 'non-finite turn')
                             poses[name] = deg
                         end
                     }
                 end,
-                hands=function()
+                hands=function(...)
+                    assert(select('#', ...) == 0, 'hands takes 0 args')
                     if state.has_hands then return hands_obj end
                     return nil
                 end,
-                forward_speed=function() return state.speed end,
-                running=function() return state.running end,
-                rpm=function() return state.rpm end,
-                throttle=function() return state.throttle end,
-                braking=function() return state.braking end
+                forward_speed=function(...) assert(select('#', ...) == 0); return state.speed end,
+                running=function(...) assert(select('#', ...) == 0); return state.running end,
+                rpm=function(...) assert(select('#', ...) == 0); return state.rpm end,
+                throttle=function(...) assert(select('#', ...) == 0); return state.throttle end,
+                braking=function(...) assert(select('#', ...) == 0); return state.braking end
             }
             local env = {machine=api, math=math, pcall=pcall, type=type, tostring=tostring}
             setfenv(assert(loadstring(code)), env)()
@@ -91,15 +99,21 @@ def build_doors_rig(initial_values=None):
             }
             local writes = {}
             local api = {
-                lever=function(name)
+                lever=function(...)
+                    assert(select('#', ...) == 1, 'lever takes 1 arg')
+                    local name = ...
                     assert(levers[name] ~= nil, 'unknown control: ' .. tostring(name))
                     return levers[name]
                 end,
-                value=function(name)
+                value=function(...)
+                    assert(select('#', ...) == 1, 'value takes 1 arg')
+                    local name = ...
                     assert(values[name] ~= nil, 'unknown value: ' .. tostring(name))
                     return {
-                        get=function(self) return values[name] end,
-                        set=function(self, v)
+                        get=function(...) assert(select('#', ...) == 1); return values[name] end,
+                        set=function(...)
+                            assert(select('#', ...) == 2)
+                            local _, v = ...
                             assert(v == v and v ~= math.huge and v ~= -math.huge, 'non-finite value')
                             assert(v >= 0 and v <= 1, 'out-of-range value: ' .. tostring(v))
                             values[name] = v
@@ -180,16 +194,22 @@ def build_crane_rig(with_vector=True, with_bears=True):
                     assert(joints[name] ~= nil, 'unknown joint: ' .. tostring(name))
                     return joints[name]
                 end,
-                ram=function(name)
+                ram=function(...)
+                    assert(select('#', ...) == 1, 'machine.ram takes 1 arg alone')
+                    local name = ...
                     ram_ask[name] = 0
                     ram_float[name] = false
                     return {
-                        ask=function(self, v)
+                        ask=function(...)
+                            local argc = select('#', ...)
+                            assert(argc == 2 or argc == 3, 'ram:ask takes 1 or 2 args')
+                            local _, v = ...
                             assert(v == v and v >= -1 and v <= 1, 'bad ram ask: ' .. tostring(v))
                             ram_ask[name] = v
                         end,
-                        float=function(self, flag)
-                            ram_float[name] = (flag == nil) and true or flag
+                        float=function(...)
+                            assert(select('#', ...) == 1, 'ram:float() takes no arguments')
+                            ram_float[name] = true
                         end
                     }
                 end,

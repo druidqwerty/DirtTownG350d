@@ -283,7 +283,7 @@ def _tipper_frame_shapes(spec) -> list[dict]:
         box((0.850, 0.348, 0.560), (0.0, 0.885, 0.260), 0.035),
         box((0.846, 0.145, 0.651), (0.0, 1.110, 1.453), 0.018),
         box((0.837, 0.368, 0.460), (0.0, 1.633, 0.160), 0.022),
-        box((0.790, 0.048, 0.440), (0.0, 2.090, 0.165), 0.018),
+        box((0.790, 0.036, 0.420), (0.0, 2.075, 0.180), 0.018),
         # Sloping front skid & bumper
         box((0.488, 0.072, 0.471), (0.0, 0.512, 1.758), 0.031, -12.5),
         box((0.882, 0.193, 0.130), (0.0, 0.772, 2.058), 0.043),
@@ -344,9 +344,9 @@ def tipper_vehicle_patch(d: dict, spec) -> dict:
                     'thickness': 0.06,
                 },
             },
-            # Front headboard + cab protector backing
+            # Front headboard + cab protector backing (clears cab roof hull cleanly)
             {'box': [0.92, 0.42, 0.045], 'at': [0.0, round(1.66 + dy, 6), -0.72]},
-            {'box': [0.91, 0.035, 0.32], 'at': [0.0, round(2.11 + dy, 6), -0.41]},
+            {'box': [0.91, 0.025, 0.30], 'at': [0.0, round(2.155 + dy, 6), -0.41]},
             # Side backing ribs & sub-floor rails
             {'box': [0.035, 0.37, 1.39], 'at': [0.915, round(1.61 + dy, 6), -2.09]},
             {'box': [0.035, 0.37, 1.39], 'at': [-0.915, round(1.61 + dy, 6), -2.09]},

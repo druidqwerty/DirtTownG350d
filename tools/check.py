@@ -174,6 +174,36 @@ def approach(car, compression=0.0):
     return math.degrees(low)
 
 
+def check_bindings(spec, car):
+    """Validate the exported tables without rebuilding or writing any assets."""
+    from fleet import rig_rows, text_table, vehicle
+    from taillights import lamp_points
+
+    axes = set()
+    bodies = {b['name'] for b in car['body']}
+    for joint in car.get('joint', []):
+        assert {joint['parent'], joint['child']} <= bodies, (spec.id, joint['name'])
+        if joint['kind'] == 'gimbal':
+            axes.update(joint['name'] + '.' + a['name'] for a in joint['axes'])
+        else:
+            axes.add(joint['name'])
+    rams = car.get('ram', [])
+    assert len({r['name'] for r in rams}) == len(rams), (spec.id, 'duplicate ram')
+    assert len(axes) == len(rams) and {r['joint'] for r in rams} == axes, (spec.id, 'ram targets')
+    demands = {r['name']: r['ask'] for r in rams if 'ask' in r}
+    expected = {}
+    if spec.plow:
+        expected = {f'blade_{a}_ram': f'blade_{a}.value' for a in ('lift', 'angle', 'tilt')}
+    elif spec.tipper:
+        expected = {'tip_ram': 'tip.value'}
+    elif spec.trailer:
+        expected = {'jack_ram': 'leg.value'}
+    assert demands == expected, (spec.id, 'native demands', demands)
+    assert set(demands.values()) <= {c['name'] + '.value' for c in car['control'] if c['kind'] == 'axis'}, spec.id
+    assert car == tomllib.loads(text_table(vehicle(spec, lamp_points()))), (spec.id, 'stale vehicle table')
+    assert table(spec.rig) == tomllib.loads(text_table(rig_rows(spec))), (spec.id, 'stale rig')
+
+
 def check():
     import audio_synth
     from fleet import FLEET, TEMPLATE, manifest, payload
@@ -193,6 +223,7 @@ def check():
         'dq_g350d_trailer',
     ]
     assert pack['id'] == 'dq_g350d_sw45'
+    assert not (MOD / 'g350d_park.wav').exists(), 'Removed parking brake WAV must not be shipped'
     for wav_name in audio_synth.AUDIO_FILES:
         check_wav(MOD / wav_name)
 
@@ -205,6 +236,7 @@ def check():
         for key in (pack['id'], item['id']):
             assert re.fullmatch('[a-z][a-z0-9_]+', key) and not re.search('_[0-9]+$', key)
         car = table(item['file'])
+        check_bindings(spec, car)
         # Live Dirt Town 0.2.0 validator invariants (all vehicles & trailers)
         has_wheel_drive = bool(car.get('wheel_drive'))
         for ram in car.get('ram', []):
@@ -409,7 +441,7 @@ def verify_vehicle(car, spec):
     transmission, = car['drive_voice']
     horn, = car['horn']
     assert horn['file'] == 'g350d_horn.wav'
-    assert transmission['park_brake'] == 'g350d_park.wav' and 0 < transmission['park_brake_gain'] <= 1.0
+    assert 'park_brake' not in transmission and 'park_brake_gain' not in transmission
     assert voice['engine'] == car['engine'][0]['name'] and voice['name'] == 'six'
     assert voice['cylinders'] == 6 and voice['firing_order'] == [1, 5, 3, 6, 2, 4]
     assert len(voice['runners_m']) == 6 and len(voice['block_modes_hz']) == 5
@@ -417,7 +449,7 @@ def verify_vehicle(car, spec):
     assert all(0 < voice[key] < 1 for key in ('fan', 'cab_fan', 'knock', 'valves', 'turbo'))
     assert 0 < transmission['driveline_whine'] < transmission['driveline_hiss'] < 0.03
     assert 'samples' not in voice and 'start' not in voice
-    print(f"PASS native diesel mix: {20 * math.log10(voice['gain']):.2f} dB gain, horn & park brake WAVs")
+    print(f"PASS native diesel mix: {20 * math.log10(voice['gain']):.2f} dB gain, horn WAV (no park brake sound)")
 
     mesh_bytes = (MOD / model['file']).read_bytes()
     paint = []

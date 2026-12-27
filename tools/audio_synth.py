@@ -1,4 +1,4 @@
-"""Deterministic procedural WAV synthesis for G 350 d horn and parking brake."""
+"""Deterministic procedural WAV synthesis for G 350 d horn, hydraulics and chassis jolts."""
 from pathlib import Path
 import wave
 import numpy as np
@@ -57,56 +57,6 @@ def _synth_horn(sample_rate: int = SAMPLE_RATE, duration: float = 1.35) -> np.nd
     peak = float(np.max(np.abs(sig)))
     if peak > 0.0:
         sig *= 0.72 / peak
-    return sig
-
-
-def _synth_park(sample_rate: int = SAMPLE_RATE, duration: float = 0.26) -> np.ndarray:
-    """Crisp 4-tooth mechanical handbrake ratchet click with exponential decay."""
-    n = int(round(sample_rate * duration))
-    sig = np.zeros(n, dtype=np.float64)
-    rng = np.random.default_rng(0x47333530)
-
-    # Four mechanical ratchet teeth engaging across 0.26 s.
-    clicks = (
-        (0.010, 0.82, 0.98),
-        (0.066, 0.90, 1.02),
-        (0.124, 0.95, 1.05),
-        (0.184, 1.00, 0.94),
-    )
-    modes_hz = (340.0, 1480.0, 2650.0, 4120.0, 5850.0, 7420.0)
-    mode_amps = (0.35, 0.52, 0.44, 0.34, 0.22, 0.14)
-    mode_taus = (0.012, 0.014, 0.010, 0.008, 0.006, 0.0045)
-
-    for start_s, gain, pitch in clicks:
-        idx0 = int(round(start_s * sample_rate))
-        seg_n = min(int(round(0.065 * sample_rate)), n - idx0)
-        if seg_n <= 0:
-            continue
-        t = np.arange(seg_n, dtype=np.float64) / sample_rate
-
-        click = np.zeros(seg_n, dtype=np.float64)
-        for f_hz, amp, tau in zip(modes_hz, mode_amps, mode_taus):
-            click += amp * np.exp(-t / tau) * np.sin(2.0 * np.pi * f_hz * pitch * t)
-
-        # Short metallic impact burst (high-passed deterministic noise).
-        noise = rng.standard_normal(seg_n)
-        hp_noise = np.empty_like(noise)
-        hp_noise[0] = noise[0]
-        hp_noise[1:] = noise[1:] - 0.82 * noise[:-1]
-        click += 0.42 * hp_noise * np.exp(-t / 0.0032)
-
-        # 0.6 ms sharp attack to eliminate step aliasing.
-        atk = max(1, int(round(0.0006 * sample_rate)))
-        click[:atk] *= np.linspace(0.0, 1.0, atk, endpoint=False)
-        sig[idx0:idx0 + seg_n] += gain * click
-
-    # Gentle tail fade over last 12 ms so buffer terminates cleanly at zero.
-    fade_n = int(round(0.012 * sample_rate))
-    sig[-fade_n:] *= 0.5 * (1.0 + np.cos(np.pi * np.arange(fade_n) / fade_n))
-
-    peak = float(np.max(np.abs(sig)))
-    if peak > 0.0:
-        sig *= 0.78 / peak
     return sig
 
 
@@ -193,7 +143,6 @@ def _synth_jolt(base_hz: float, seed: int, duration: float = 0.34) -> np.ndarray
 
 AUDIO_FILES = (
     'g350d_horn.wav',
-    'g350d_park.wav',
     'g350d_hyd_raise.wav',
     'g350d_hyd_lower.wav',
     'g350d_hyd_relief.wav',
@@ -207,7 +156,6 @@ def generate_audio(dst_dir: Path) -> tuple[Path, ...]:
     dst.mkdir(parents=True, exist_ok=True)
     outputs = (
         ('g350d_horn.wav', _synth_horn()),
-        ('g350d_park.wav', _synth_park()),
         ('g350d_hyd_raise.wav', _synth_hyd_loop(185.0, 0.45, 0x48594452, 1.20)),
         ('g350d_hyd_lower.wav', _synth_hyd_loop(142.0, 0.55, 0x4859444C, 1.20)),
         ('g350d_hyd_relief.wav', _synth_hyd_relief(0.85)),

@@ -20,18 +20,25 @@ local function clamp(x, lo, hi)
     return v
 end
 
-local function safe_call(fn, a, b)
+local function safe_call(fn, ...)
     if not fn then return false, nil end
     if pcall then
-        return pcall(fn, a, b)
+        return pcall(fn, ...)
     end
-    return true, fn(a, b)
+    return true, fn(...)
+end
+
+local function log_error(tag, err)
+    if print then
+        print("plow_step: " .. tag .. ": " .. tostring(err))
+    end
 end
 
 local function optional_value(name)
     if not machine or not machine.value then return nil end
     local ok, v = safe_call(machine.value, name)
     if ok then return v end
+    log_error("value(" .. tostring(name) .. ")", v)
     return nil
 end
 
@@ -39,6 +46,7 @@ local function optional_ram(name)
     if not machine or not machine.ram then return nil end
     local ok, r = safe_call(machine.ram, name)
     if ok then return r end
+    log_error("ram(" .. tostring(name) .. ")", r)
     return nil
 end
 
@@ -56,18 +64,11 @@ local function read_joint(name)
     return 0
 end
 
-local function safe_call3(fn, a, b, c)
-    if not fn then return false, nil end
-    if pcall then
-        return pcall(fn, a, b, c)
-    end
-    return true, fn(a, b, c)
-end
-
 local function optional_grade(name)
     if not machine or not machine.grade then return nil end
     local ok, g = safe_call(machine.grade, name)
     if ok then return g end
+    log_error("grade(" .. tostring(name) .. ")", g)
     return nil
 end
 
@@ -81,7 +82,7 @@ end
 local function ask_ram(ram, value, rate_override)
     if not ram or not ram.ask then return end
     if rate_override ~= nil then
-        safe_call3(ram.ask, ram, clamp(value, -1, 1), rate_override)
+        safe_call(ram.ask, ram, clamp(value, -1, 1), rate_override)
     else
         safe_call(ram.ask, ram, clamp(value, -1, 1))
     end

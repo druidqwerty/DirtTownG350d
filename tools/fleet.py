@@ -12,8 +12,8 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 DST = ROOT / 'dq_g350d_45'
 TEMPLATE = Path(__file__).with_name('vehicle_template.toml')
-VERSION = '1.3.1'
-REVISION = 9
+VERSION = '1.3.2'
+REVISION = 10
 
 
 @dataclass(frozen=True)
@@ -284,11 +284,10 @@ def write_table(filename,data):
     (DST/filename).write_bytes(text.encode('utf8'))
 
 
-def write_rig(spec):
+def rig_rows(spec):
     if getattr(spec, 'trailer', False):
         import trailer_kit
-        write_table(spec.rig, trailer_kit.trailer_rig_rows(spec))
-        return
+        return trailer_kit.trailer_rig_rows(spec)
     rig: dict[str,list]={'road_wheel':[dict(part=name,wheel=i) for i,name in enumerate(spec.centers)]}
     if spec.pods:
         rig['rigid_axle']=[dict(part='carrier_'+k,wheels=[i,i+1],frame=0) for k,i in [('f',0),('r',2)]]
@@ -325,7 +324,11 @@ def write_rig(spec):
     elif getattr(spec, 'plow', False):
         import plow_kit
         rig.update(plow_kit.plow_rig_rows(spec))
-    write_table(spec.rig,rig)
+    return rig
+
+
+def write_rig(spec):
+    write_table(spec.rig, rig_rows(spec))
 
 
 def manifest():

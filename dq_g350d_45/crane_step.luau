@@ -20,18 +20,25 @@ local function clamp(x, lo, hi)
     return v
 end
 
-local function safe_call(fn, a, b, c, d)
+local function safe_call(fn, ...)
     if not fn then return false, nil end
     if pcall then
-        return pcall(fn, a, b, c, d)
+        return pcall(fn, ...)
     end
-    return true, fn(a, b, c, d)
+    return true, fn(...)
+end
+
+local function log_error(tag, err)
+    if print then
+        print("crane_step: " .. tag .. ": " .. tostring(err))
+    end
 end
 
 local function optional_value(name)
     if not machine or not machine.value then return nil end
     local ok, v = safe_call(machine.value, name)
     if ok then return v end
+    log_error("value(" .. tostring(name) .. ")", v)
     return nil
 end
 
@@ -39,6 +46,7 @@ local function optional_ram(name)
     if not machine or not machine.ram then return nil end
     local ok, r = safe_call(machine.ram, name)
     if ok then return r end
+    log_error("ram(" .. tostring(name) .. ")", r)
     return nil
 end
 
@@ -46,6 +54,7 @@ local function optional_body(name)
     if not machine or not machine.body then return nil end
     local ok, b = safe_call(machine.body, name)
     if ok then return b end
+    log_error("body(" .. tostring(name) .. ")", b)
     return nil
 end
 
@@ -330,10 +339,10 @@ end
 local function step_crane(step_dt)
     -- Keep hook gimbal floating freely so the load hangs vertically under gravity.
     if ram_hang_x and ram_hang_x.float then
-        safe_call(ram_hang_x.float, ram_hang_x, true)
+        safe_call(ram_hang_x.float, ram_hang_x)
     end
     if ram_hang_z and ram_hang_z.float then
-        safe_call(ram_hang_z.float, ram_hang_z, true)
+        safe_call(ram_hang_z.float, ram_hang_z)
     end
 
     -- Rear-pointing boom (-Z): negate slew so Left (+1) swings boom toward +X (truck left in chase view).

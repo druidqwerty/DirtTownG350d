@@ -231,7 +231,7 @@ name = "blade_tilt"
 label = "Blade tilt"
 kind = "axis"
 ends = ["right down", "left down"]
-key = "L / J"
+key = "J / L"
 pad = "RB + RS x"
 
 [[control]]
@@ -337,8 +337,6 @@ driveline_hiss_hz = 460
 driveline_speed = 13.0
 driveline_coast = 0.58
 rolling_gain = 0.82
-park_brake = "g350d_park.wav"
-park_brake_gain = 0.45
 
 [scripts]
 step = "plow_step.luau"
@@ -573,16 +571,18 @@ engine = "diesel"
 name = "blade_lift_ram"
 joint = "blade_lift"
 pump = "hydraulics"
+ask = "blade_lift.value"
 rate_deg = 18.0
 force = 72000
 lever = 0.55
 inertia = 2800.0
-float_relief = 4500
+float_relief = 1500
 
 [[ram]]
 name = "blade_angle_ram"
 joint = "blade_head.angle"
 pump = "hydraulics"
+ask = "blade_angle.value"
 rate_deg = 24.0
 force = 64000
 lever = 0.46
@@ -592,6 +592,7 @@ inertia = 950.0
 name = "blade_tilt_ram"
 joint = "blade_head.tilt"
 pump = "hydraulics"
+ask = "blade_tilt.value"
 rate_deg = 12.0
 force = 48000
 lever = 0.45

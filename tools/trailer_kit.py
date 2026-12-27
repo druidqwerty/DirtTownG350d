@@ -121,7 +121,17 @@ def build_trailer_model(m: Model, spec, wheel_fn) -> Model:
     tube(CHROME, [(0.0, 1.03, 2.98), (0.16, 1.03, 2.98), (0.16, 1.11, 2.98)], 0.010, 8)
 
     # Rear steel bumper bar, ramp hinge ears & genuine BA06 rear taillights
-    b(BUMPERS, (0.0, 0.66, -2.28), (2.06, 0.18, 0.14), 0.020)
+    # Chamfer the upper rear edge below the swept stringers at -120 deg.
+    # Keep the BA06 mounting face at Z=-2.350 and the hinge-ear seat at Y=.750.
+    section = [(0.570, -2.340), (0.580, -2.350), (0.704, -2.350),
+               (0.750, -2.260), (0.750, -2.220), (0.740, -2.210),
+               (0.580, -2.210), (0.570, -2.220)]
+    left = [(1.03, y, z) for y, z in section]
+    right = [(-1.03, y, z) for y, z in section]
+    m.face(BUMPERS, left, X)
+    m.face(BUMPERS, right, -X)
+    for i in range(len(section)):
+        m.face(BUMPERS, [right[i-1], right[i], left[i], left[i-1]])
     for rx in (-0.94, -0.26, 0.26, 0.94):
         b(STEEL, (rx, 0.80, -2.28), (0.055, 0.11, 0.11), 0.008)
         cyl(ALLOY, (rx, 0.80, -2.28), X, 0.022, 0.095, 12, 0.003)

@@ -17,7 +17,7 @@ if sys.version_info >= (3, 11):
 else:
     from pip._vendor import tomli as tomllib
 
-from check import MOD, decode, table
+from check import MOD, check_bindings, decode, table
 import fleet
 
 LuaRuntime = import_module('lupa.lua51').LuaRuntime
@@ -131,32 +131,43 @@ class TestPlowKinematicsAndScript(unittest.TestCase):
             grade = { engaged = false, locked = false, err = 0.0, cerr = 0.0, let_go_count = 0 },
         }
         machine = {
-            lever = function(n) return s.levers[n] or 0 end,
-            joint = function(n) return s.joints[n] or 0 end,
-            cut_force = function() return s.cut_force end,
-            release = function(n) s.released[n] = (s.released[n] or 0) + 1; s.levers[n] = 0 end,
-            grade = function(n)
+            lever = function(...) assert(select('#', ...) == 1, "lever takes 1 arg"); local n = ...; return s.levers[n] or 0 end,
+            joint = function(...) assert(select('#', ...) == 1, "joint takes 1 arg"); local n = ...; return s.joints[n] or 0 end,
+            cut_force = function(...) assert(select('#', ...) == 0, "cut_force takes 0 args"); return s.cut_force end,
+            release = function(...) assert(select('#', ...) == 1, "release takes 1 arg"); local n = ...; s.released[n] = (s.released[n] or 0) + 1; s.levers[n] = 0 end,
+            grade = function(...)
+                assert(select('#', ...) == 1, "grade takes 1 arg")
                 return {
-                    engaged = function(self) return s.grade.engaged end,
-                    locked = function(self) return s.grade.locked end,
-                    error = function(self) return s.grade.err end,
-                    cross_error = function(self) return s.grade.cerr end,
-                    let_go = function(self) s.grade.engaged = false; s.grade.let_go_count = s.grade.let_go_count + 1 end,
+                    engaged = function(...) assert(select('#', ...) == 1, "grade:engaged takes 0 args"); return s.grade.engaged end,
+                    locked = function(...) assert(select('#', ...) == 1, "grade:locked takes 0 args"); return s.grade.locked end,
+                    error = function(...) assert(select('#', ...) == 1, "grade:error takes 0 args"); return s.grade.err end,
+                    cross_error = function(...) assert(select('#', ...) == 1, "grade:cross_error takes 0 args"); return s.grade.cerr end,
+                    let_go = function(...) assert(select('#', ...) == 1, "grade:let_go takes 0 args"); s.grade.engaged = false; s.grade.let_go_count = s.grade.let_go_count + 1 end,
                 }
             end,
-            value = function(n)
+            value = function(...)
+                assert(select('#', ...) == 1, "value takes 1 arg")
+                local n = ...
                 return {
-                    get = function(self) return s.vals[n] or 0 end,
-                    set = function(self, v) s.vals[n] = v end,
+                    get = function(...) assert(select('#', ...) == 1, "value:get takes 0 args"); return s.vals[n] or 0 end,
+                    set = function(...) assert(select('#', ...) == 2, "value:set takes 1 arg"); local _, v = ...; s.vals[n] = v end,
                 }
             end,
-            ram = function(n)
+            ram = function(...)
+                assert(select('#', ...) == 1, "machine.ram takes 1 arg alone (dirttown.exe lua_gettop <= 1)")
+                local n = ...
                 s.asks[n] = 0
                 s.floats[n] = false
                 return {
-                    ask = function(self, v, rate_ov) s.asks[n] = v; s.floats[n] = false end,
-                    float = function(self, arg)
-                        assert(arg == nil, "ram:float() takes no arguments in Dirt Town 0.2.0")
+                    ask = function(...)
+                        local argc = select('#', ...)
+                        assert(argc == 2 or argc == 3, "ram:ask takes 1 or 2 args")
+                        local _, v = ...
+                        s.asks[n] = v
+                        s.floats[n] = false
+                    end,
+                    float = function(...)
+                        assert(select('#', ...) == 1, "ram:float() takes no arguments in Dirt Town 0.2.0")
                         s.floats[n] = true
                         s.float_calls = s.float_calls + 1
                     end,
@@ -236,6 +247,50 @@ class TestPlowKinematicsAndScript(unittest.TestCase):
 
 
 class TestTrailerKinematicsAndScript(unittest.TestCase):
+    def test_ramp_beam_sweep(self):
+        """Certify clearance against the actual full-width DIGM beam, not the collision proxy."""
+        from check_skid import triangles
+        car = table('trailer.toml')
+        hinge, = [j for j in car['joint'] if j['name'] == 'ramps']
+        self.assertEqual(hinge['axis'], [1, 0, 0])
+        pivot = np.array(hinge['at'])
+        buf = (MOD / car['model']['file']).read_bytes()
+        parts, _, _ = decode(buf, expected_slots={0, 6, 7, 10}, require_mirrors=False)
+        np.testing.assert_allclose(parts['ramps'], pivot, atol=1e-6)
+        body = np.concatenate(list(triangles(buf, parts, 'body')))
+        beam = body[(np.ptp(body[:, :, 0], axis=1) > 2.0) &
+                    (body[:, :, 1].max(1) < .76) & (body[:, :, 2].max(1) < -2.20)]
+        self.assertGreaterEqual(len(beam), 8)
+        np.testing.assert_allclose(beam[:, :, 1:].min((0, 1)), [.57, -2.35], atol=1e-6)
+        np.testing.assert_allclose(beam[:, :, 1:].max((0, 1)), [.75, -2.21], atol=1e-6)
+        # Project the convex beam along X. Each side triangle gives an outward
+        # supporting plane. Ignoring the end caps only enlarges the obstacle.
+        a, b, c = beam.transpose(1, 0, 2)
+        normals = np.cross(b - a, c - a)[:, 1:]
+        normals /= np.linalg.norm(normals, axis=1, keepdims=True)
+        profile = (beam - pivot)[:, :, 1:].reshape(-1, 2)
+        limits = (profile @ normals.T).max(0)
+        ramp = np.concatenate(list(triangles(buf, parts, 'ramps'))) - pivot
+        self.assertTrue(ramp[:, :, 0].min() < -.8 and ramp[:, :, 0].max() > .8)
+        # Points farther along the ramp than the beam's bounding radius cannot collide.
+        radius = np.linalg.norm(profile, axis=1).max()
+        yz = ramp[ramp[:, :, 1].min(1) < radius + .01, :, 1:]
+        steps = int(np.ceil((hinge['max_deg'] - hinge['min_deg']) * 4))
+        self.assertGreaterEqual(steps, 480)
+        # Between samples, bound motion of each triangle by radius * half step.
+        margin = np.linalg.norm(yz, axis=2).max(1) * radians(.125)
+        worst = float('inf')
+        for deg in np.linspace(hinge['max_deg'], hinge['min_deg'], steps + 1):
+            ca, sa = cos(radians(deg)), sin(radians(deg))
+            rotated = yz @ np.array([[ca, sa], [-sa, ca]])
+            # Long stringers may clear a corner without clearing either adjacent
+            # face plane. Also test the plane parallel to the moving tread.
+            tread_gap = yz[:, :, 1].min(1) - (profile @ [-sa, ca]).max()
+            gaps = np.maximum(((rotated @ normals.T).min(1) - limits).max(1), tread_gap) - margin
+            worst = min(worst, float(gaps.min()))
+            self.assertGreater(gaps.min(), .001, f'Ramp / light beam clearance at {deg} degrees')
+        print(f'PASS ramp beam: {steps+1} poses, continuous clearance >= {worst*1000:.2f} mm')
+
     def test_ramp_cylinders_and_ground_contact(self):
         car = table('trailer.toml')
         buf = (MOD / 'trailer.mesh').read_bytes()
@@ -268,12 +323,21 @@ class TestTrailerKinematicsAndScript(unittest.TestCase):
     def test_trailer_step_auto_retract_and_manual_override(self):
         lua = LuaRuntime(register_eval=False, register_builtins=False)
         s = lua.execute('''
-        local s = { coupled = false, leg = 0, ask = 0 }
+        local s = { coupled = false, leg = 0, jack_pos = 0.30, ask = 0 }
         machine = {
-            coupled = function() return s.coupled end,
-            lever = function(n) return n == 'leg' and s.leg or 0 end,
-            ram = function(n)
-                return { ask = function(self, v) s.ask = v end }
+            coupled = function(...) assert(select('#', ...) == 0, "coupled takes 0 args"); return s.coupled end,
+            lever = function(...) assert(select('#', ...) == 1, "lever takes 1 arg"); local n = ...; return n == 'leg' and s.leg or 0 end,
+            joint = function(...) assert(select('#', ...) == 1, "joint takes 1 arg"); local n = ...; return n == 'jack' and s.jack_pos or 0 end,
+            ram = function(...)
+                assert(select('#', ...) == 1, "machine.ram takes 1 arg alone (dirttown.exe lua_gettop <= 1)")
+                return {
+                    ask = function(...)
+                        local argc = select('#', ...)
+                        assert(argc == 2 or argc == 3, "ram:ask takes 1 or 2 args")
+                        local _, v = ...
+                        s.ask = v
+                    end,
+                }
             end,
         }
         return s
@@ -303,6 +367,72 @@ class TestTrailerKinematicsAndScript(unittest.TestCase):
         s.coupled = True
         step(1 / 60)
         self.assertEqual(s.ask, -1.0)
+
+
+    def test_jack_telemetry_faults_and_end_stop(self):
+        lua = LuaRuntime(register_eval=False, register_builtins=False)
+        s = lua.execute('''
+        local s = {coupled=true, leg=0, jack=0.3}
+        machine = {
+            ram=function(name)
+                assert(name == 'jack_ram')
+                return {ask=function(_, v) s.ask=v end}
+            end,
+            coupled=function() assert(not s.fault); return s.coupled end,
+            lever=function(name) assert(name == 'leg'); return s.leg end,
+            joint=function(name) assert(name == 'jack'); return s.jack end,
+        }
+        return s
+        ''')
+        lua.execute((MOD / 'trailer_step.luau').read_text('utf8'))
+
+        def tick(expected):
+            s.ask = None  # No request must leave the native hand lever in control.
+            lua.globals().step(1 / 60)
+            self.assertEqual(s.ask, expected)
+
+        tick(-1)
+        s.leg = -1
+        tick(None)
+        s.leg = 0
+        s.fault = True
+        tick(None)
+        s.fault = False
+        tick(None)  # A failed read is NOT a detach / reattach event.
+        s.coupled = False
+        tick(None)
+        s.coupled = True
+        tick(-1)
+        for field in ('jack', 'leg'):
+            original = s[field]
+            for bad in (None, float('nan'), float('inf'), -float('inf')):
+                s[field] = bad
+                tick(None)
+            s[field] = original
+            tick(-1)
+        s.jack = 0.002
+        tick(0)
+        s.jack = 0.1
+        tick(None)
+
+
+class TestExportedBindings(unittest.TestCase):
+    def test_bad_axis_swapped_inputs_and_stale_parameters(self):
+        spec = next(s for s in fleet.FLEET if s.plow)
+        car = table('plow.toml')
+        check_bindings(spec, car)
+        rams = {r['name']: r for r in car['ram']}
+        rams['blade_angle_ram']['joint'] = 'blade_head.tilt'
+        with self.assertRaisesRegex(AssertionError, 'ram targets'):
+            check_bindings(spec, car)
+        rams['blade_angle_ram']['joint'] = 'blade_head.angle'
+        rams['blade_tilt_ram']['ask'] = 'blade_lift.value'
+        with self.assertRaisesRegex(AssertionError, 'native demands'):
+            check_bindings(spec, car)
+        rams['blade_tilt_ram']['ask'] = 'blade_tilt.value'
+        car['wheels']['mass'] += 1
+        with self.assertRaisesRegex(AssertionError, 'stale vehicle table'):
+            check_bindings(spec, car)
 
 
 class TestFleetWideDriveshafts(unittest.TestCase):

@@ -18,12 +18,12 @@ local function clamp(x, lo, hi)
     return v
 end
 
-local function safe_call(fn, a, b)
+local function safe_call(fn, ...)
     if not fn then return false, nil end
     if pcall then
-        return pcall(fn, a, b)
+        return pcall(fn, ...)
     end
-    return true, fn(a, b)
+    return true, fn(...)
 end
 
 local function optional_value(name)

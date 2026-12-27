@@ -15,12 +15,12 @@ local function unit(x)
     return math.min(1, math.max(0, v))
 end
 
-local function safe_call(fn, a)
+local function safe_call(fn, ...)
     if not fn then return false, nil end
     if pcall then
-        return pcall(fn, a)
+        return pcall(fn, ...)
     end
-    return true, fn(a)
+    return true, fn(...)
 end
 
 -- Replicated opening panels: bind only when machine.value and machine.part exist

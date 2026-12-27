@@ -505,20 +505,26 @@ local function make_ram(name)
     state.asks[name] = 0
     state.floats[name] = false
     return {
-        ask = function(self, v)
+        ask = function(...)
+            local argc = select('#', ...)
+            assert(argc == 2 or argc == 3, "ram:ask takes 1 or 2 args on " .. name)
+            local _, v = ...
             assert(v == v and v >= -1.0001 and v <= 1.0001, "invalid ram ask on " .. name)
             state.asks[name] = v
         end,
-        float = function(self, on)
-            state.floats[name] = (on == nil) and true or on
+        float = function(...)
+            assert(select('#', ...) == 1, "ram:float() takes no arguments on " .. name)
+            state.floats[name] = true
         end,
     }
 end
 
 local function make_value(name)
     return {
-        get = function(self) return state.door_vals[name] or 0 end,
-        set = function(self, v)
+        get = function(...) assert(select('#', ...) == 1, "value:get takes 0 args"); return state.door_vals[name] or 0 end,
+        set = function(...)
+            assert(select('#', ...) == 2, "value:set takes 1 arg")
+            local _, v = ...
             assert(v == v and v >= 0 and v <= 1, "invalid value on " .. name)
             state.door_vals[name] = v
         end,
@@ -526,19 +532,22 @@ local function make_value(name)
 end
 
 machine = {
-    lever = function(name) return state.levers[name] or 0 end,
-    pressed = function(name) return state.pressed[name] == true end,
-    joint = function(name) return state.joints[name] or 0 end,
-    ram = function(name) return make_ram(name) end,
-    body = function(name) return make_body(name) end,
-    value = function(name) return make_value(name) end,
-    chain_pull = function(idx)
+    lever = function(...) assert(select('#', ...) == 1, "lever takes 1 arg"); local name = ...; return state.levers[name] or 0 end,
+    pressed = function(...) assert(select('#', ...) == 1, "pressed takes 1 arg"); local name = ...; return state.pressed[name] == true end,
+    joint = function(...) assert(select('#', ...) == 1, "joint takes 1 arg"); local name = ...; return state.joints[name] or 0 end,
+    ram = function(...) assert(select('#', ...) == 1, "machine.ram takes 1 arg alone"); local name = ...; return make_ram(name) end,
+    body = function(...) assert(select('#', ...) == 1, "body takes 1 arg"); local name = ...; return make_body(name) end,
+    value = function(...) assert(select('#', ...) == 1, "value takes 1 arg"); local name = ...; return make_value(name) end,
+    chain_pull = function(...)
+        local argc = select('#', ...)
+        assert(argc <= 1, "chain_pull takes 0 or 1 arg")
+        local idx = ...
         state.last_chain_pull_idx = idx
         if idx == 5 then return state.chain_pull_n end
         if idx == nil then return math.max(state.chain_pull_n, state.bumper_pull_n) end
         return state.bumper_pull_n
     end,
-    toast = function(msg) state.toasts[#state.toasts + 1] = tostring(msg) end,
+    toast = function(...) assert(select('#', ...) == 1, "toast takes 1 arg"); local msg = ...; state.toasts[#state.toasts + 1] = tostring(msg) end,
 }
 
 return state

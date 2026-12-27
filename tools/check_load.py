@@ -35,7 +35,12 @@ def fixture(with_doors=False, crane_variant=False, with_extras=True):
                 writes=0, door_writes=0, level=0
             }
             local poses = {}
-            local function read(key) return function() return state[key] end end
+            local function read(key)
+                return function(...)
+                    assert(select('#', ...) == 0, key .. ' takes 0 args')
+                    return state[key]
+                end
+            end
             local api = {
                 running=read('on'), stream_held=read('held'), is_copy=read('copy'),
                 throttle=read('pedal'), drive_load=read('pull'), rpm=read('rpm'),
@@ -65,20 +70,26 @@ def fixture(with_doors=False, crane_variant=False, with_extras=True):
                     door_rear=(not crane_variant),
                     tool_box=crane_variant
                 }
-                api.value = function(name)
+                api.value = function(...)
+                    assert(select('#', ...) == 1, 'value takes 1 arg')
+                    local name = ...
                     if not valid_values[name] then
                         error('names no [[value]]: ' .. tostring(name))
                     end
                     return {
-                        get=function(self) return state[name] end
+                        get=function(...) assert(select('#', ...) == 1); return state[name] end
                     }
                 end
-                api.part = function(name)
+                api.part = function(...)
+                    assert(select('#', ...) == 1, 'part takes 1 arg')
+                    local name = ...
                     if not valid_parts[name] then
                         error('names no part: ' .. tostring(name))
                     end
                     return {
-                        turn=function(self, deg)
+                        turn=function(...)
+                            assert(select('#', ...) == 2)
+                            local _, deg = ...
                             assert(deg == deg and deg ~= math.huge and deg ~= -math.huge, 'non-finite angle')
                             poses[name] = deg
                             state.door_writes = state.door_writes + 1

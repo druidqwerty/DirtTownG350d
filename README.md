@@ -2,15 +2,15 @@
 
 [![LrgPP on Boosty](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/8c3ca38cad249433101996da44c5ddcf8cc463c0/docs/banner.png)](https://boosty.to/lrgpp)
 
-**v1.3.1 · Dirt Town 0.2.0 · Format 2** — [Русский](#русский) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) · [Release ZIP](https://github.com/druidqwerty/DirtTownG350d/releases/tag/v1.3.1)
+**v1.3.2 · Dirt Town 0.2.0 · Format 2** — [Русский](#русский) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) · [Published releases / Опубликованные версии](https://github.com/druidqwerty/DirtTownG350d/releases)
 
 ![Eight G 350 d units — Blender renders](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/v1.3.1/preview/fleet.jpg)
 
 ## English
 
-Move the game's own mobile HQ, haul and sell bulk soil, clear roads and grade pads, recover stuck machinery, or transport equipment on a matching hydraulic ramp trailer — all from a detailed first-person W464 cabin. Every truck preserves its rear pin at stock height (`0.595 m`) with a rear hydraulic outlet (`outlets`) that powers tipping trailers and the new Expedition Ramp Trailer directly, plus a working snorkel, 4-range transfer case, live articulating solid axles, spinning driveshafts, walking 6×6 tandem beams, five independent paint zones, and custom procedural diesel-site acoustics (horn, handbrake, hydraulic flow/relief, chassis jolts and dump-bed plate sound).
+Move the game's own mobile HQ, haul and sell bulk soil, clear roads and grade pads, recover stuck machinery, or transport equipment on a matching hydraulic ramp trailer — all from a detailed first-person W464 cabin. Every truck preserves its rear pin at stock height (`0.595 m`) with a rear hydraulic outlet (`outlets`) that powers tipping trailers and the new Expedition Ramp Trailer directly, plus a working snorkel, 4-range transfer case, live articulating solid axles, spinning driveshafts, walking 6×6 tandem beams, five independent paint zones, and custom procedural diesel-site acoustics (horn, hydraulic flow/relief, chassis jolts and dump-bed plate sound).
 
-**1.3.1:** The Heavy Tipper’s rear lights now sit in bolted housings on the stationary frame. All four trailer lenses sit on the rear beam. We lowered the driver's pose anchor and shortened the steering wheel animation in all seven cabs to keep the arms below the road view. The camera, steering response and turning radius are unchanged.
+**1.3.2:** Fixed hydraulic script calls for the crane, plow and trailer jack, and corrected tipper cab clearance. Lowered ramps now clear the trailer’s rear beam. The jack no longer restarts after a manual override if a coupling reading fails. Removed the custom handbrake sound, not the brake or its indicator. For a manual update, move the old folder outside `mods` first.
 
 **Eight units at the station (7 vehicles + 1 trailer):**
 
@@ -29,11 +29,11 @@ Move the game's own mobile HQ, haul and sell bulk soil, clear roads and grade pa
 
 - **First-person W464 cabin** on all 7 trucks: utilitarian dashboard, grab handle, turbine vents, 3 diff-lock switches, animated speedometer & tachometer needles (`cab.luau`), live brake/throttle pedals, 9G-Tronic shifter animated by the driver's right hand, 3 real reflective mirrors (`slot = 11`), working windshield wipers, hanging ignition key fob & B-pillar seatbelts, parking-brake & beacon telltales, plus a live digital grade monitor & dual LED light bars inside the Utility Plow.
 - **Opening hood, front doors & rear door (side tool locker on Crane & Tipper):** open and close smoothly from both inside the cab (`O / H / V / G`) and on foot via external walk-up panels, even with the engine off. Under the hood sits a full 3D **OM 656** inline-6 diesel engine bay.
-- **Live running gear, hoses & audio:** articulating `[[rigid_axle]]`, spinning `[[driveshaft]]` propeller shafts, walking 6×6/trailer `[[beam]]` linkages, braided `[[hose]]` lines on Crane/Tipper/Plow, 5 paint zones, emissive night optics (`slot = 6/7`), 7 deterministic procedural WAVs (horn, park brake, hydraulic raise/lower/relief, 2 chassis jolts), walkable hulls (`.walk.toml`) and 2-level coarse LODs (`.coarse`).
+- **Live running gear, hoses & audio:** articulating `[[rigid_axle]]`, spinning `[[driveshaft]]` propeller shafts, walking 6×6/trailer `[[beam]]` linkages, braided `[[hose]]` lines on Crane/Tipper/Plow, 5 paint zones, emissive night optics (`slot = 6/7`), 6 deterministic procedural WAVs (horn, hydraulic raise/lower/relief, 2 chassis jolts), walkable hulls (`.walk.toml`) and 2-level coarse LODs (`.coarse`).
 
 ### Install once
 
-Subscribe in [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) or manually extract the entire `dq_g350d_45` folder (54 files) into `%APPDATA%\Dirt Town\<your account>\mods` with the game closed. Check `mods\dq_g350d_45\mod.toml` is one level below `mods`. Enable **G 350 d | Station Wagon 4.5 Pack** in Mods and pick any of the 8 entries at the station. Do not keep local and Workshop copies enabled together. No extra loader, DLL or other mod required. Separate economy mods can affect the price.
+Subscribe in [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) or manually extract the entire `dq_g350d_45` folder (53 files) into `%APPDATA%\Dirt Town\<your account>\mods` with the game closed. Check `mods\dq_g350d_45\mod.toml` is one level below `mods`. Enable **G 350 d | Station Wagon 4.5 Pack** in Mods and pick any of the 8 entries at the station. Do not keep local and Workshop copies enabled together. No extra loader, DLL or other mod required. Separate economy mods can affect the price.
 
 | Default | Action |
 | --- | --- |
@@ -44,11 +44,11 @@ Subscribe in [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails
 | O · H · V · G | Open / close hood · left door · right door · rear door / tool locker (also on foot) |
 | X / Z · ←/→ · ↑/↓ · L/J · I/K · U | Recovery Crane: outriggers · slew · boom · telescope · hook · hook load readout |
 | ↑ / ↓ (also left panel on foot) | Heavy Tipper: raise / lower 4-stage dump bed |
-| ↑/↓ · ←/→ · L/J · N · U | Utility Plow: blade lift · angle · tilt · float valve · square blade (+ native Grade Hold) |
+| ↑/↓ · ←/→ · J/L · N · U | Utility Plow: blade lift · angle · tilt · float valve · square blade (+ native Grade Hold) |
 
 **Save-Guard:** Compatible with existing saves. The package ID `dq_g350d_sw45` and all eight item IDs are unchanged. Back up before updating. Before removal, stow lines and chains, detach trailers, return all units to the station and save.
 
-**Verification:** Dirt Town 0.2.0 loaded revision 9, listed all eight units at the station and exited normally. Save-Guard matched 34/34 files. Seven offline suites passed, including mounting checks on 32 rear lights and 121 steering positions per cab. All 54 files matched on rebuild. The steering check covers grip geometry, not the game's arm animation. Driving, loaded equipment and co-op were not tested in-world.
+**Verification:** Revision 10 was checked offline against all eight vehicle tables and rigs, including 32 rear light mounts, 121 steering positions per cab and simulated jack sensor failures. Driving, equipment under load and co-op still need in-game testing.
 
 ### Build & credits
 
@@ -60,9 +60,9 @@ Copyright © 2026 druidqwerty. MIT.
 
 ## Русский
 
-Перевозите мобильный штаб HQ, возите и продавайте сыпучий грунт самосвалом, чистите дороги и выравнивайте площадки отвалом с авто-грейдированием, эвакуируйте застрявшую технику краном или перевозите машины на собственном прицепе-трале с гидравлическими рампами — и всё это из детального салона W464 от первого лица. Все машины сохраняют сцепку на штатной высоте (`0,595 м`) с рабочим задним гидровыходом (питает самосвальные прицепы и новый прицеп-трал), рабочий шноркель, 4-ступенчатую раздатку, живые мосты, вращающиеся карданы, балансиры тележек, 5 зон покраски и процедурную озвучку (клаксон, ручник, гидросистема, удары подвески и звук кузова).
+Перевозите мобильный штаб HQ, возите и продавайте сыпучий грунт самосвалом, чистите дороги и выравнивайте площадки отвалом с авто-грейдированием, эвакуируйте застрявшую технику краном или перевозите машины на собственном прицепе-трале с гидравлическими рампами — и всё это из детального салона W464 от первого лица. Все машины сохраняют сцепку на штатной высоте (`0,595 м`) с рабочим задним гидровыходом (питает самосвальные прицепы и новый прицеп-трал), рабочий шноркель, 4-ступенчатую раздатку, живые мосты, вращающиеся карданы, балансиры тележек, 5 зон покраски и процедурную озвучку (клаксон, гидросистема, удары подвески и звук кузова).
 
-**1.3.1:** Задние фонари самосвала теперь стоят в корпусах с болтовым креплением на неподвижной раме. Все четыре фонаря трала установлены на задней балке. На семи машинах опустили точку посадки водителя и уменьшили ход руля в салоне, чтобы при поворотах руки не заслоняли дорогу. Положение камеры, управляемость и радиус разворота не менялись.
+**1.3.2:** Исправили вызовы гидравлики крана, отвала и домкрата трала, а также зазор между кабиной и кузовом самосвала. При опускании рампы трала больше не проходят сквозь заднюю балку. Сбой чтения сцепки больше не запускает домкрат после ручной отмены. Убрали дополнительный звук ручника, сам тормоз и лампа остались. При ручном обновлении сначала перенесите старую папку за пределы `mods`.
 
 **На станции восемь позиций (7 машин + 1 прицеп):**
 
@@ -81,11 +81,11 @@ Copyright © 2026 druidqwerty. MIT.
 
 - **Интерьер W464 от первого лица** во всех 7 машинах: торпедо, поручень, круглые дефлекторы, 3 кнопки блокировок, живые стрелки спидометра и тахометра (`cab.luau`), педали, анимированный рычаг 9G-Tronic, 3 настоящих отражающих зеркала (`slot = 11`), дворники, качающийся брелок и ремни, контрольные лампы ручника и маяка, плюс живой монитор уклона и двойная LED-шкала на Utility Plow.
 - **Открывающиеся капот, передние двери и задняя дверь (боковой ящик на Crane и Tipper):** плавно открываются из кабины (`O / H / V / G`) и пешком через внешние панели даже с заглушённым мотором. Под капотом — полноценный 3D дизель **OM 656**.
-- **Живая трансмиссия, гидравлика и аудио:** артикулирующие мосты `[[rigid_axle]]`, вращающиеся карданы `[[driveshaft]]`, балансиры `[[beam]]`, гибкие шланги `[[hose]]` на Crane/Tipper/Plow, 5 зон покраски, ночная оптика (`slot = 6/7`), 7 процедурных WAV (клаксон, ручник, гидросистема, удары шасси), проходимые поверхности (`.walk.toml`) и 2-уровневые LOD (`.coarse`).
+- **Живая трансмиссия, гидравлика и аудио:** артикулирующие мосты `[[rigid_axle]]`, вращающиеся карданы `[[driveshaft]]`, балансиры `[[beam]]`, гибкие шланги `[[hose]]` на Crane/Tipper/Plow, 5 зон покраски, ночная оптика (`slot = 6/7`), 6 процедурных WAV (клаксон, гидросистема, удары шасси), проходимые поверхности (`.walk.toml`) и 2-уровневые LOD (`.coarse`).
 
 ### Установка
 
-Подпишитесь в [Мастерской Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) или при закрытой игре распакуйте папку `dq_g350d_45` целиком (54 файла) в `%APPDATA%\Dirt Town\<ваш аккаунт>\mods`. Не включайте одновременно локальную и Workshop-копии. В меню «Моды» включите **G 350 d | Station Wagon 4.5 Pack** и выберите любую из 8 позиций на станции. Загрузчик и сторонние моды не требуются. Если установлен Mod Economy, он может назначить цену.
+Подпишитесь в [Мастерской Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) или при закрытой игре распакуйте папку `dq_g350d_45` целиком (53 файла) в `%APPDATA%\Dirt Town\<ваш аккаунт>\mods`. Не включайте одновременно локальную и Workshop-копии. В меню «Моды» включите **G 350 d | Station Wagon 4.5 Pack** и выберите любую из 8 позиций на станции. Загрузчик и сторонние моды не требуются. Если установлен Mod Economy, он может назначить цену.
 
 | Клавиши | Действие |
 | --- | --- |
@@ -96,11 +96,11 @@ Copyright © 2026 druidqwerty. MIT.
 | O · H · V · G | Капот · левая дверь · правая дверь · задняя дверь / ящик (также пешком снаружи) |
 | X / Z · ←/→ · ↑/↓ · L/J · I/K · U | КМУ крана: аутригеры · поворот · стрела · телескоп · крюк · датчик груза |
 | ↑ / ↓ (также левый пульт пешком) | Самосвал 6×6: подъём / опускание кузова |
-| ↑/↓ · ←/→ · L/J · N · U | Отвал 4×4: подъём · поворот · перекос · плавающий режим · выровнять отвал (+ штатный Grade Hold) |
+| ↑/↓ · ←/→ · J/L · N · U | Отвал 4×4: подъём · поворот · перекос · плавающий режим · выровнять отвал (+ штатный Grade Hold) |
 
 **Save-Guard:** мод совместим с существующими сохранениями. ID пакета `dq_g350d_sw45` и всех восьми позиций прежние. Перед обновлением сделайте резервную копию. Перед удалением уберите тросы и цепи, отцепите прицепы, верните технику на станцию и сохранитесь.
 
-**Проверки:** Dirt Town 0.2.0 загрузила ревизию 9, зарегистрировала все восемь позиций на станции и завершилась штатно. Save-Guard: 34/34 файла без изменений. Пройдено семь наборов тестов, включая проверку креплений 32 задних фонарей и 121 положения руля в каждой кабине. При повторной сборке совпали все 54 файла. Проверены траектории точек хвата, а не игровая анимация рук. Заезд, работа под нагрузкой и кооператив в игровом мире не проверялись.
+**Проверки:** Для ревизии 10 офлайн сверили таблицы и риги восьми позиций, проверили крепления 32 задних фонарей, 121 положение руля в каждой кабине и поведение домкрата при сбоях датчиков. Заезд, работу под нагрузкой и кооператив ещё нужно проверить в игре.
 
 Неофициальный проект. Геометрия создана с нуля по фотографии; код подготовлен с помощью ИИ (Боб, Gemini 4 Neon / GPT-6.3 Astra) под руководством druidqwerty. Иллюстрации — рендеры Blender 5.3; корпус лебёдки, крюк, пульт и гибкие шланги дополнительно отрисовывает игра. Права на товарные знаки принадлежат владельцам.
 
