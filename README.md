@@ -2,7 +2,7 @@
 
 [![LrgPP on Boosty](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/4b8a7b21c1f1be4b7eaf4ac0970ea84e00b9e529/docs/banner.png)](https://boosty.to/lrgpp)
 
-**v1.3.2 · Dirt Town 0.2.0 · Format 2** — [Русский](#русский) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) · [Published releases / Опубликованные версии](https://github.com/druidqwerty/DirtTownG350d/releases)
+**v1.3.2 · Dirt Town 0.2.0 (staging5, build 27700264) · Format 2** — [Русский](#русский) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) · [Published releases / Опубликованные версии](https://github.com/druidqwerty/DirtTownG350d/releases)
 
 ![Eight G 350 d units — Blender renders](https://raw.githubusercontent.com/druidqwerty/DirtTownG350d/v1.3.1/preview/fleet.jpg)
 
@@ -33,7 +33,7 @@ Move the game's own mobile HQ, haul and sell bulk soil, clear roads and grade pa
 
 ### Install once
 
-Subscribe in [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) or manually extract the entire `dq_g350d_45` folder (53 files) into `%APPDATA%\Dirt Town\<your account>\mods` with the game closed. Check `mods\dq_g350d_45\mod.toml` is one level below `mods`. Enable **G 350 d | Station Wagon 4.5 Pack** in Mods and pick any of the 8 entries at the station. Do not keep local and Workshop copies enabled together. No extra loader, DLL or other mod required. Separate economy mods can affect the price.
+Subscribe in [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) or manually extract the entire `dq_g350d_45` folder (53 files) into `%APPDATA%\Dirt Town\<your account>\mods` with the game closed. Check `mods\dq_g350d_45\mod.toml` is one level below `mods`. Enable **G 350 d | Station Wagon 4.5 Pack** in Mods and pick any of the 8 entries at the station. Requires Steam branch **staging5** (Dirt Town 0.2.0 `d92831bb5c11`, build 27700264, format 2). Do not keep local and Workshop copies enabled together. No extra loader, DLL or other mod required. Separate economy mods can affect the price.
 
 | Default | Action |
 | --- | --- |
@@ -48,7 +48,7 @@ Subscribe in [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails
 
 **Save-Guard:** Compatible with existing saves. The package ID `dq_g350d_sw45` and all eight item IDs are unchanged. Back up before updating. Before removal, stow lines and chains, detach trailers, return all units to the station and save.
 
-**Verification:** Revision 10 was checked offline against all eight vehicle tables and rigs, including 32 rear light mounts, 121 steering positions per cab and simulated jack sensor failures. The station registered all eight entries on staging4. Driving, equipment under load and co-op still need in-game testing.
+**Verification:** Revision 10 was checked offline against all eight vehicle tables and rigs, including 32 rear light mounts, 121 steering positions per cab and simulated jack sensor failures. Static compatibility is confirmed for Steam `staging5` (Dirt Town 0.2.0 `d92831bb5c11`, build 27700264, format 2: 53 files, 26/26 Luau APIs present). Previous station registration of all eight entries ran before the `staging5` update. Driving, equipment under load, co-op and a fresh launch on `staging5` still need in-game testing.
 
 ### Build & credits
 
@@ -85,7 +85,7 @@ Copyright © 2026 druidqwerty. MIT.
 
 ### Установка
 
-Подпишитесь в [Мастерской Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) или при закрытой игре распакуйте папку `dq_g350d_45` целиком (53 файла) в `%APPDATA%\Dirt Town\<ваш аккаунт>\mods`. Не включайте одновременно локальную и Workshop-копии. В меню «Моды» включите **G 350 d | Station Wagon 4.5 Pack** и выберите любую из 8 позиций на станции. Загрузчик и сторонние моды не требуются. Если установлен Mod Economy, он может назначить цену.
+Подпишитесь в [Мастерской Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240) или при закрытой игре распакуйте папку `dq_g350d_45` целиком (53 файла) в `%APPDATA%\Dirt Town\<ваш аккаунт>\mods`. Не включайте одновременно локальную и Workshop-копии. В меню «Моды» включите **G 350 d | Station Wagon 4.5 Pack** и выберите любую из 8 позиций на станции. Требуется ветка Steam **staging5** (Dirt Town 0.2.0 `d92831bb5c11`, build 27700264, format 2). Загрузчик и сторонние моды не требуются. Если установлен Mod Economy, он может назначить цену.
 
 | Клавиши | Действие |
 | --- | --- |
@@ -100,7 +100,7 @@ Copyright © 2026 druidqwerty. MIT.
 
 **Save-Guard:** мод совместим с существующими сохранениями. ID пакета `dq_g350d_sw45` и всех восьми позиций прежние. Перед обновлением сделайте резервную копию. Перед удалением уберите тросы и цепи, отцепите прицепы, верните технику на станцию и сохранитесь.
 
-**Проверки:** Для ревизии 10 офлайн сверили таблицы и риги восьми позиций, проверили крепления 32 задних фонарей, 121 положение руля в каждой кабине и поведение домкрата при сбоях датчиков. На staging4 станция зарегистрировала все восемь позиций. Заезд, работу под нагрузкой и кооператив ещё нужно проверить в игре.
+**Проверки:** Для ревизии 10 офлайн сверили таблицы и риги восьми позиций, проверили крепления 32 задних фонарей, 121 положение руля в каждой кабине и поведение домкрата при сбоях датчиков. Статическая совместимость подтверждена для ветки Steam `staging5` (Dirt Town 0.2.0 `d92831bb5c11`, build 27700264, format 2: 53 файла, 26/26 Luau API на месте). Прежняя регистрация всех восьми позиций на станции выполнялась до обновления `staging5`. Заезд, работу под нагрузкой, кооператив и повторный запуск на `staging5` ещё нужно проверить в игре.
 
 Неофициальный проект. Геометрия создана с нуля по фотографии; код подготовлен с помощью ИИ (Боб, Gemini 4 Neon / GPT-6.3 Astra) под руководством druidqwerty. Иллюстрации — рендеры Blender 5.3; корпус лебёдки, крюк, пульт и гибкие шланги дополнительно отрисовывает игра. Права на товарные знаки принадлежат владельцам.
 
