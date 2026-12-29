@@ -363,6 +363,9 @@ def plow_vehicle_patch(d: dict, spec) -> dict:
             'name': 'blade_center', 'label': 'Square blade', 'kind': 'hold',
             'key': 'U',
         },
+        {'name': 'fine_work', 'label': 'Fine control (30%)', 'kind': 'hold', 'key': 'Y'},
+        {'name': 'blade_left', 'label': 'Blade left 20 deg', 'kind': 'hold', 'key': 'I'},
+        {'name': 'blade_right', 'label': 'Blade right 20 deg', 'kind': 'hold', 'key': 'K'},
     ])
 
     # 10. High-mounted auxiliary plow headlights (supplement stock bumper headlamps)

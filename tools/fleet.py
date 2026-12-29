@@ -12,8 +12,8 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 DST = ROOT / 'dq_g350d_45'
 TEMPLATE = Path(__file__).with_name('vehicle_template.toml')
-VERSION = '1.3.2'
-REVISION = 10
+VERSION = '1.4.0'
+REVISION = 11
 
 
 @dataclass(frozen=True)
@@ -241,6 +241,10 @@ def vehicle(spec, lights):
     elif is_plow:
         import plow_kit
         d=plow_kit.plow_vehicle_patch(d, spec)
+    # Append after the specialised tools; keep all existing input indices.
+    d['control'].append(dict(name='close_panels', label='Close all panels', kind='press', key='Home'))
+    driver_panel = next(p for p in d['panel'] if p['name'] == 'panel_door_l')
+    driver_panel['controls'].append('close_panels')
     return d
 
 

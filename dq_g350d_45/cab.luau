@@ -1,4 +1,4 @@
--- First-person cab animation (pedals, speedometer and tachometer).
+-- First-person cab animation: pedals, gauges and the Field Assist pod.
 -- Pure Lua 5.1-compatible Luau so offline lupa.lua51 tests execute it directly.
 
 local function finite(x, fallback)
@@ -49,6 +49,71 @@ local shown_throttle = 0
 local shown_brake = 0
 local shown_speed = 0
 local shown_rev = 0
+
+-- Seven-segment masks: top, upper-right, lower-right, bottom, lower-left,
+-- upper-left, centre. Hide leading zeroes; 100..140 only need a single 1.
+local DIGITS = { 63, 6, 91, 79, 102, 109, 125, 7, 127, 111 }
+local tens, ones = {}, {}
+for i = 1, 7 do
+    tens[i] = optional_part("cab_dial_tens" .. i)
+    ones[i] = optional_part("cab_dial_ones" .. i)
+end
+local hundred = optional_part("cab_dial_hundred")
+local reverse = optional_part("cab_dial_reverse")
+local tow = optional_part("cab_dial_tow")
+local panels = {
+    { "hood_pos", "hood" }, { "door_l_pos", "left" },
+    { "door_r_pos", "right" }, { "door_rear_pos", "rear" }
+}
+for i = 1, #panels do
+    local p = panels[i]
+    p.lamp = optional_part("cab_dial_ajar_" .. p[2])
+    local ok, value = safe_call(machine.value, p[1])
+    if ok then p.value = value end
+end
+
+local function show(part, on)
+    if part then part:turn(on and 180 or 0) end
+end
+
+local function digit(parts, mask)
+    for i = 1, 7 do
+        show(parts[i], mask % 2 == 1)
+        mask = math.floor(mask / 2)
+    end
+end
+
+local reading = nil
+local function field_display(speed, valid, fresh)
+    -- Longitudinal motion, not the selector position: a rollback also lights R.
+    -- A small dead band at digit boundaries suppresses flicker while crawling.
+    if not valid then
+        reading = nil
+    else
+        local kmh = math.min(SPEED_MAX_KMH, math.abs(speed) * 3.6)
+        if fresh or not reading or math.abs(kmh - reading) >= 0.6 then
+            reading = math.floor(kmh + 0.5)
+        end
+    end
+    local n = reading or 0
+    show(hundred, n >= 100)
+    digit(tens, n >= 10 and DIGITS[math.floor(n / 10) % 10 + 1] or 0)
+    digit(ones, reading and DIGITS[n % 10 + 1] or 0)
+    show(reverse, speed < 0 and n > 0)
+    local ok, towing = safe_call(machine.towing)
+    show(tow, ok and towing == true)
+    for i = 1, #panels do
+        local p = panels[i]
+        if p.value then
+            local got, pos = safe_call(p.value.get, p.value)
+            -- Never extinguish an open-panel warning on a dropped sample.
+            if got and type(pos) == "number" and pos >= 0 and pos <= 1 then
+                p.open = pos > 0.001
+            end
+        end
+        show(p.lamp, p.open)
+    end
+end
 
 function cab(dt, fresh)
     local dt_clamped = finite(dt, 0)
@@ -107,13 +172,11 @@ function cab(dt, fresh)
         end
     end
 
-    local speed_ms = 0
-    if machine.forward_speed then
-        local ok_s, s = safe_call(machine.forward_speed)
-        if ok_s then speed_ms = finite(s, 0) end
-    end
-    local speed_kmh = math.abs(speed_ms) * 3.6
-    local target_speed = clamp(speed_kmh / SPEED_MAX_KMH, 0, 1)
+    local ok_s, speed = safe_call(machine.forward_speed)
+    local valid = ok_s and type(speed) == "number" and math.abs(speed) < math.huge
+    local speed_ms = valid and speed or 0
+    local target_speed = math.min(1, math.abs(speed_ms) * 3.6 / SPEED_MAX_KMH)
+    if fresh or dt_clamped > 0 then field_display(speed_ms, valid, fresh) end
 
     local target_rev = 0
     local is_running = false

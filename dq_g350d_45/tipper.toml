@@ -225,6 +225,12 @@ ends = ["lower", "raise"]
 key = "Up / Down"
 pad = "LB + RS y"
 
+[[control]]
+name = "close_panels"
+label = "Close all panels"
+kind = "press"
+key = "Home"
+
 [[value]]
 name = "hood_pos"
 
@@ -249,7 +255,7 @@ name = "panel_door_l"
 body = "frame"
 at = [0.95, 1.29, 0.1]
 reach = 1.3
-controls = ["door_l_open"]
+controls = ["door_l_open", "close_panels"]
 
 [[panel]]
 name = "panel_door_r"

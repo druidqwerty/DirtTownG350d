@@ -247,6 +247,30 @@ label = "Square blade"
 kind = "hold"
 key = "U"
 
+[[control]]
+name = "fine_work"
+label = "Fine control (30%)"
+kind = "hold"
+key = "Y"
+
+[[control]]
+name = "blade_left"
+label = "Blade left 20 deg"
+kind = "hold"
+key = "I"
+
+[[control]]
+name = "blade_right"
+label = "Blade right 20 deg"
+kind = "hold"
+key = "K"
+
+[[control]]
+name = "close_panels"
+label = "Close all panels"
+kind = "press"
+key = "Home"
+
 [[value]]
 name = "hood_pos"
 
@@ -271,7 +295,7 @@ name = "panel_door_l"
 body = "frame"
 at = [0.95, 1.29, 0.1]
 reach = 1.3
-controls = ["door_l_open"]
+controls = ["door_l_open", "close_panels"]
 
 [[panel]]
 name = "panel_door_r"

@@ -9,7 +9,7 @@ import bpy, numpy as np, tomllib
 
 root = Path(__file__).resolve().parents[1]
 folder = root / 'dq_g350d_45'
-out = root / 'preview'
+out = Path(globals().get('output_dir', root / 'preview'))
 out.mkdir(exist_ok=True)
 # Read each exported model independently; preview poses never enter game files.
 variant = globals().get('variant')
@@ -506,7 +506,7 @@ for i in range(nd):
             role = 'lamp'
         elif slot == 7:
             role = 'beacon'
-        elif pname in DIAL_PARTS:
+        elif pname in DIAL_PARTS or pname.startswith('cab_dial_'):
             role = 'dial'
         else:
             role = 'solid'
@@ -658,6 +658,8 @@ def set_day_night(night: bool):
 
 
 for name, pos in views:
+    if globals().get('only_views') is not None and name not in globals()['only_views']:
+        continue
     pose_snap = None
     cam.data.lens = 56
     cam.location = pos
@@ -674,6 +676,15 @@ for name, pos in views:
         cam.data.lens = 59
         aim(cam, (0.0, 2.3, 1.16))
     elif name == 'cabin':
+        # Demonstration pose: 36 km/h, 1800 rpm, hitched, all panels closed.
+        pose = {'cab_needle_speed': 270 * 36 / 140, 'cab_needle_rev': 108, 'cab_dial_tow': 180}
+        for place, indices in (('tens', '12347'), ('ones', '134567')):
+            for index in indices:
+                pose[f'cab_dial_{place}{index}'] = 180
+        pose_snap = _snapshot_objects(part_map[n] for n in pose)
+        for part, angle in pose.items():
+            _rotate_about_axis(part_map, part, angle)
+        bpy.context.view_layer.update()
         cam.data.lens = 24
         cam.location = conv((0.434, 1.656 + rise, 0.14))
         aim(cam, conv((0.26, 1.35 + rise, 0.62)))

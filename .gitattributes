@@ -1,4 +1,7 @@
 * text=auto eol=lf
 *.blend binary
 *.mesh binary
+*.coarse binary
+*.wav binary
+*.jpg binary
 *.png binary

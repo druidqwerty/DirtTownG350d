@@ -153,9 +153,9 @@ def build_crane_rig(with_vector=True, with_bears=True):
         return function(with_vector, with_bears, code)
             local levers = {
                 hood_open=0, door_l_open=0, door_r_open=0, door_rear_open=0,
-                crane_legs=0, crane_slew=0, crane_boom=0, crane_tele=0, crane_hook=0
+                crane_legs=0, crane_slew=0, crane_boom=0, crane_tele=0, crane_hook=0, fine_work=0
             }
-            local pressed = {crane_load=false}
+            local pressed = {crane_load=false, close_panels=false}
             local values = {hood_pos=0, door_l_pos=0, door_r_pos=0, door_rear_pos=0}
             local joints = {
                 outrigger_l=0, outrigger_r=0, jack_l=0, jack_r=0,
@@ -307,6 +307,7 @@ class TestCabController(unittest.TestCase):
             dt = 1.0 / fps
             # 1 second of steady throttle, brake, 70 km/h (19.444... m/s), 2250 rpm
             speed_ms = 70.0 / 3.6
+            p = {}
             for _ in range(fps):
                 p = tick(dt, fresh=False, accel=0.8, brake=0.5, speed=speed_ms, rpm=2250.0, running=True)
             k_p = 1.0 - exp(-1.0 / 0.08)
@@ -361,6 +362,7 @@ class TestDoorsStepController(unittest.TestCase):
             # Run for 0.25 s opening hood and right door; rate is 1.8 / s -> 0.45.
             steps = round(0.25 * fps)
             actual_t = steps * dt
+            vals, writes = {}, {}
             for _ in range(steps):
                 vals, writes = tick(dt, hood_open=1.0, door_r_open=1.0, door_l_open=0.0, door_rear_open=0.0)
             self.assertEqual(set(writes), {'hood_pos', 'door_l_pos', 'door_r_pos', 'door_rear_pos'})
@@ -486,6 +488,7 @@ class TestCraneStepController(unittest.TestCase):
         self.assertEqual(toasts1, [])  # 15 kN (~1529 kg) is below 2800 kg overload
 
         # After 0.25 s eased axes reach full command (slew Left -> -1, hook lower -1 -> hoist +1).
+        asks_full = asks1
         for _ in range(15):
             _, asks_full, _, _ = tick(1 / 60, levers={'crane_slew': 1.0, 'crane_boom': 1.0, 'crane_tele': 1.0, 'crane_hook': -1.0}, pull=15000.0, bumper_pull=60000.0)
         self.assertAlmostEqual(asks_full['slew_ram'], -1.0, places=6)

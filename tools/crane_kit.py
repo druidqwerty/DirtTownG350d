@@ -790,7 +790,7 @@ def crane_vehicle_patch(d: dict, spec) -> dict:
             'drawn': False,
         })
 
-    # 9. Deduplicate controls idempotently, rebind colliding controls & add 6 crane controls
+    # 9. Deduplicate controls idempotently, rebind colliding controls & add 7 crane controls
     d.setdefault('control', [])
     dedup_controls = []
     ctrl_by_name = {}
@@ -836,6 +836,10 @@ def crane_vehicle_patch(d: dict, spec) -> dict:
         {
             'name': 'crane_load', 'label': 'Crane hook load', 'kind': 'press',
             'key': 'U',
+        },
+        {
+            'name': 'fine_work', 'label': 'Fine control (30%)', 'kind': 'hold',
+            'key': 'Y',
         },
     ]
     for ctrl in crane_controls:

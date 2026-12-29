@@ -140,6 +140,11 @@ def check_coarse(coarse_name: str, mesh_bytes: bytes):
             assert first == cursor and count > 0 and count % 3 == 0
             idx = np.frombuffer(cbuf, '<u4', count, idx_off + 4 * first)
             assert int(idx.max()) < max_locals[j]
+            node, _, start, full_count, _ = draws[j]
+            name = struct.unpack_from('<32s', mesh_bytes, 24 + node * 64)[0].rstrip(b'\0')
+            if name.startswith(b'cab_dial_'):
+                full = np.frombuffer(mesh_bytes, '<u4', full_count, po + 20 * ndraw + 28 * nv + 4 * start)
+                assert np.array_equal(idx, full), (coarse_name, lvl, name, 'lost display strokes')
             cursor += count
     assert cursor == total_idx
     print(f'PASS {coarse_name}: DIGC v1, {nlevels} levels, {nprims} prims, {total_idx // 3} total LOD tris')
@@ -263,8 +268,11 @@ def check():
         assert car['engine'] == expected_engine
         for component in ('engine_voice', 'drive_voice', 'horn', 'driver', 'wipers', 'key_fob', 'tell_tale', 'rings'):
             assert car[component] == old[component], f'{spec.id}: mismatch in {component}'
+        assert car['control'][-1] == dict(name='close_panels', label='Close all panels', kind='press', key='Home')
+        driver_panel, = [p for p in car['panel'] if p['name'] == 'panel_door_l']
+        assert driver_panel['controls'] == ['door_l_open', 'close_panels']
         if not (spec.crane or spec.tipper or spec.plow):
-            assert car['control'] == old['control']
+            assert car['control'][:-1] == old['control']
 
         angle = approach(car)
         compressed = approach(car, 0.075)
@@ -317,6 +325,45 @@ def check_rear_mounts(spec, car, paint, main):
     print('PASS four rear seals backed by fixed panels, both tail emitters on lenses')
 
 
+def check_display(parts, geo, seat, hub, axis, angles):
+    """Check the exported OFF and ON poses, not the modeller's source arrays."""
+    origin = parts['cab_dial_field']
+    back = np.array([0, -math.sin(math.radians(28)), math.cos(math.radians(28))])
+    up = np.cross(back, [1, 0, 0])
+    suffixes = ['hundred', 'reverse', 'tow', 'ajar_hood', 'ajar_left', 'ajar_right', 'ajar_rear']
+    suffixes += [f'{place}{i}' for place in ('tens', 'ones') for i in range(1, 8)]
+    active = []
+    for suffix in suffixes:
+        name = 'cab_dial_' + suffix
+        pivot, rest = parts[name], geo[name]
+        assert np.allclose(parts[name + '_axis'] - pivot, [.05, 0, 0], atol=1e-6), name
+        assert np.allclose((rest - origin) @ back, .00115, atol=1e-6), name
+        lit = (rest - pivot) * [1, -1, -1] + pivot
+        assert np.allclose((lit - origin) @ back, -.00115, atol=1e-6), name
+        assert abs((lit - origin) @ up).max() < .029 and abs(lit[:, 0] - origin[0]).max() < .098
+        active.append(lit)
+    # Check the whole rim, not just hand targets. Compare projected vertical
+    # slopes against the lowest lit pixel and the top of the closed hood.
+    lights = np.concatenate(active)
+    delta = geo['steering'] - hub
+    a = angles[:, None, :]
+    sweep = hub + delta * np.cos(a) + np.cross(axis, delta) * np.sin(a) + np.outer(delta @ axis, axis) * (1 - np.cos(a))
+    wheel = sweep.reshape(-1, 3)
+    hood = geo['hood'][geo['hood'][:, 2] > 1.95]
+    travel = seat['spring']['travel']
+    gap = math.inf
+    for dy in (-travel, 0, travel):
+        for dz in (-travel, 0, travel):
+            _, y, z = np.array(seat['eye']) + [0, dy, dz]
+            def down(vertices):
+                return (y - vertices[:, 1]) / (vertices[:, 2] - z)
+            low, high = down(lights).max(), down(lights).min()
+            gap = min(gap, math.degrees(math.atan(down(wheel).min()) - math.atan(low)))
+            assert high > down(hood).min(), 'display above the bonnet silhouette'
+    assert gap > 2, f'Instrument display too close to steering rim: {gap:.2f} deg'
+    print(f'PASS 21 display elements; projected rim clearance >= {gap:.2f} deg (121 angles, 9 eye offsets)')
+
+
 def check_steering(spec, car, parts, geo):
     """Geometry guard for Drive_Truck. Not a simulation of the game's arm IK."""
     driver, = car['driver']
@@ -340,6 +387,7 @@ def check_steering(spec, car, parts, geo):
     axis = parts['steering_axis'] - hub
     axis /= np.linalg.norm(axis)
     angles = np.deg2rad(np.linspace(-lock, lock, 121) * rim['wheel_ratio'])[:, None]
+    check_display(parts, geo, seat, hub, axis, angles)
     for side, ref in zip((1, -1), driver['hands']):
         assert ref['part'] == 'steering'
         grip = parts['steering_' + ref['mark']] - hub

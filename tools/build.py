@@ -6,6 +6,7 @@ from geometry import (
     PAINT, FENDERS, BUMPERS, RACK, RIMS, GLASS, LAMP, BEACON,
 )
 from fleet import DST, FLEET, manifest, vehicle, write_rig, write_table
+from field_display import add_field_display
 import audio_synth
 import coarsegen
 import crane_kit
@@ -552,9 +553,24 @@ def roof(spec):
         b(steel,(x,2.361,-.829),(.064,.05,.04),.01)
 
 
+def sync_panels():
+    """Dirt Town loads one self-contained step script per machine."""
+    start, end = '-- BEGIN shared access panels', '-- END shared access panels'
+    source = (DST / 'doors_step.luau').read_text('utf8')
+    block = source[source.index(start):source.index(end) + len(end)]
+    for name in ('crane_step.luau', 'plow_step.luau'):
+        path = DST / name
+        script = path.read_text('utf8')
+        first, last = script.index(start), script.index(end) + len(end)
+        assert first < last and script.count(start) == script.count(end) == 1
+        if script[first:last] != block:
+            path.write_bytes((script[:first] + block + script[last:]).encode('utf8'))
+
+
 def build():
     global m,b,cyl,ring,tube,beam
     import crawler
+    sync_panels()
     audio_synth.generate_audio(DST)
     for spec in FLEET:
         m=Model()
@@ -582,6 +598,10 @@ def build():
                 if spec.plow:
                     m.offset=O
                     plow_kit.add_plow_assembly(m, spec)
+            # Append after all original assemblies to preserve existing DIGM
+            # node and primitive indices (including articulated equipment).
+            m.offset = Y * spec.lift
+            add_field_display(m)
         mesh_path=DST/(spec.file+'.mesh')
         m.save(mesh_path)
         walkgen.write_walk(mesh_path, DST/(spec.file+'.walk.toml'), spec)

@@ -58,7 +58,13 @@ def write_coarse(mesh_path: Path, out_path: Path) -> Path:
     draws = [struct.unpack_from('<5I', buf, po + 20 * i) for i in range(ndraw)]
 
     prims: list[tuple[np.ndarray, np.ndarray, int]] = []
-    for j, (_, _, first, count, base) in enumerate(draws):
+    keep_full = set()
+    for j, (node, _, first, count, base) in enumerate(draws):
+        # Thin screen lettering and the vehicle outline collapse on a 35 mm
+        # grid. Retain the face with its already-unsimplified moving segments.
+        label = struct.unpack_from('<32s', buf, 24 + 64 * node)[0].rstrip(b'\0')
+        if label == b'cab_dial_field':
+            keep_full.add(j)
         stop = draws[j + 1][4] if j + 1 < ndraw else nv
         max_local = stop - base
         if max_local <= 0 or count == 0 or count % 3 != 0:
@@ -74,8 +80,8 @@ def write_coarse(mesh_path: Path, out_path: Path) -> Path:
     total_indices = 0
 
     for grid in LEVEL_GRIDS:
-        for verts, tris, max_local in prims:
-            idx = _simplify_prim(verts, tris, grid)
+        for j, (verts, tris, max_local) in enumerate(prims):
+            idx = tris.reshape(-1) if j in keep_full else _simplify_prim(verts, tris, grid)
             assert idx.size > 0 and idx.size % 3 == 0 and int(idx.max()) < max_local
             runs.append(struct.pack('<II', total_indices, int(idx.size)))
             index_chunks.append(idx.tobytes())

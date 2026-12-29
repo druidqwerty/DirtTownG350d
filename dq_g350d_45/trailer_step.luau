@@ -21,8 +21,9 @@ if machine and machine.ram then
     end
 end
 
-local was_coupled = false
-local auto_retract = false
+-- Initially armed so a trailer loaded while hitched still raises its leg.
+-- Only an observed uncoupled state can re-arm after a manual override.
+local armed = true
 
 local function finite(v)
     return type(v) == "number" and math.abs(v) < math.huge
@@ -30,30 +31,32 @@ end
 
 function step(dt)
     if not machine or not jack_ram or not jack_ram.ask then return end
-    -- An unavailable sample is not a detach: preserve the manual override.
+    -- An unavailable sample is not a detach. Still honour a manual crank
+    -- during a dropout, or the automatic request would resume on recovery.
     local ok, coupled = safe_call(machine.coupled)
-    if not ok or coupled == nil then return end
-    coupled = not not coupled
-    if coupled ~= was_coupled then
-        auto_retract = coupled
-        was_coupled = coupled
+    local known = ok and type(coupled) == "boolean"
+    if known and not coupled then
+        armed = true
+        return
     end
-    if not auto_retract then return end
+    if not armed then return end
 
-    -- Leave the native leg.value binding alone when telemetry is unavailable.
+    -- Leave the native leg.value binding alone if either reading is missing.
     local ok_m, manual = safe_call(machine.lever, "leg")
     if not ok_m or not finite(manual) then return end
     if math.abs(manual) > 0.05 then
-        auto_retract = false
+        armed = false
         return
     end
+    if not known or not finite(dt) or dt <= 0 then return end
 
     local ok_j, at = safe_call(machine.joint, "jack")
-    if not ok_j or not finite(at) then return end
+    if not ok_j or not finite(at) or at < -0.001 or at > 0.451 then return end
     if at > 0.002 then
-        safe_call(jack_ram.ask, jack_ram, -1.0)
+        -- Ease the final 40 mm instead of hitting the stop at full speed.
+        safe_call(jack_ram.ask, jack_ram, -math.min(1, math.max(0.12, at / 0.040)))
     else
-        auto_retract = false
+        armed = false
         safe_call(jack_ram.ask, jack_ram, 0.0)
     end
 end

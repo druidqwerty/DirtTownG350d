@@ -72,11 +72,17 @@ local function read_pressed(name)
     return false
 end
 
-local function read_joint(name)
-    if not machine or not machine.joint then return 0 end
+local function valid_sample(v)
+    return v ~= nil and (not type or type(v) == "number") and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+local function read_joint(name, lo, hi, tolerance)
+    if not machine or not machine.joint then return nil end
     local ok, v = safe_call(machine.joint, name)
-    if ok then return finite(v, 0) end
-    return 0
+    if not ok or not valid_sample(v) then return nil end
+    -- Allow minor overshoot at physics stops, not impossible travel.
+    if v < lo - tolerance or v > hi + tolerance then return nil end
+    return clamp(v, lo, hi)
 end
 
 local function ask_ram(ram, value)
@@ -89,55 +95,40 @@ local function safe_toast(text)
     safe_call(machine.toast, text)
 end
 
--- 1) Hood, cab doors and side tool locker (replicated via [[value]]).
-local DOOR_SPEED = 1.8
-local DOOR_PAIRS = {
-    { "hood_open", "hood_pos" },
-    { "door_l_open", "door_l_pos" },
-    { "door_r_open", "door_r_pos" },
-    { "door_rear_open", "door_rear_pos" }
+-- BEGIN shared access panels (source: doors_step.luau)
+local doors = {
+    { ctrl = "hood_open", val = optional_value("hood_pos") },
+    { ctrl = "door_l_open", val = optional_value("door_l_pos") },
+    { ctrl = "door_r_open", val = optional_value("door_r_pos") },
+    { ctrl = "door_rear_open", val = optional_value("door_rear_pos") }
 }
 
-local doors = {}
-for i = 1, #DOOR_PAIRS do
-    local val = optional_value(DOOR_PAIRS[i][2])
-    if val then
-        doors[#doors + 1] = {
-            ctrl = DOOR_PAIRS[i][1],
-            val = val
-        }
-    end
-end
-
 local function step_doors(step_dt)
-    local max_delta = DOOR_SPEED * step_dt
+    local max_delta = 1.8 * step_dt
+    local ok, close = safe_call(machine.pressed, "close_panels")
     for i = 1, #doors do
         local d = doors[i]
-        local pos = 0
-        if d.val.get then
-            local ok_g, cur = safe_call(d.val.get, d.val)
-            if ok_g then
-                pos = clamp(cur, 0, 1)
+        -- Let the normal toggle state drive the next tick too. Never release
+        -- float, brakes, hydraulic controls or anything outside this list.
+        if ok and close == true then safe_call(machine.release, d.ctrl) end
+        if d.val then
+            -- Co-op handoff: read the current replicated position every tick.
+            -- A missing sample is not a closed door. Skip only that panel.
+            local got, pos = safe_call(d.val.get, d.val)
+            local read, lever = safe_call(machine.lever, d.ctrl)
+            if got and type(pos) == "number" and pos >= 0 and pos <= 1
+                and read and type(lever) == "number" and math.abs(lever) < math.huge then
+                if lever > 0.5 then
+                    pos = math.min(1, pos + max_delta)
+                else
+                    pos = math.max(0, pos - max_delta)
+                end
+                safe_call(d.val.set, d.val, pos)
             end
         end
-
-        local target = 0
-        if read_lever(d.ctrl) > 0.5 then
-            target = 1
-        end
-
-        local diff = target - pos
-        if diff > max_delta then
-            pos = pos + max_delta
-        elseif diff < -max_delta then
-            pos = pos - max_delta
-        else
-            pos = target
-        end
-        pos = clamp(pos, 0, 1)
-        d.val:set(pos)
     end
 end
+-- END shared access panels
 
 -- 2) Recovery crane rams and bodies.
 local ram_out_l = optional_ram("outrigger_l_ram")
@@ -188,38 +179,36 @@ local function soft_brake(ask, remaining, span)
     return ask * factor
 end
 
-local function read_vec_y(v)
-    local y = v.y
-    if y ~= nil then return y end
-    return v[2]
-end
-
-local function pad_vertical_force(pad)
-    if not pad or not pad.contacts then return 0 end
-    local ok, list = safe_call(pad.contacts, pad)
-    if not ok or (type ~= nil and type(list) ~= "table") then return 0 end
+-- Read once per pad under safe_call: malformed contacts are not an unloaded foot.
+local function sample_pad(pad, rest_bottom)
+    if not pad or not pad.contacts then return nil end
+    local list = pad:contacts()
+    if not list or (type and type(list) ~= "table") then return nil end
     local sum = 0
     for i = 1, #list do
         local hit = list[i]
-        if hit ~= nil then
-            local f = finite(hit.force, 0)
-            local ny = 0
-            local n = hit.normal
-            if n ~= nil then
-                local ok_y, yv = safe_call(read_vec_y, n)
-                if ok_y then
-                    ny = finite(yv, 0)
-                end
-            elseif hit.normal_y ~= nil then
-                ny = finite(hit.normal_y, 0)
-            end
-            local fy = f * ny
-            if fy > 0 then
-                sum = sum + fy
-            end
+        if not hit then return nil end
+        local f, n = hit.force, hit.normal
+        local ny
+        if n ~= nil then
+            ny = n.y or n[2]
+        else
+            ny = hit.normal_y
         end
+        if not valid_sample(f) or f < 0 or not valid_sample(ny) then return nil end
+        if ny > 0 then sum = sum + f * ny end
     end
-    return sum
+    -- Older builds expose contacts alone. A present but broken bears is not false.
+    local grounded = false
+    if pad.bears then
+        if rest_bottom then
+            grounded = pad:bears(rest_bottom, 0.14, 0.15)
+        else
+            grounded = pad:bears()
+        end
+        if grounded ~= true and grounded ~= false then return nil end
+    end
+    return sum, grounded
 end
 
 local JACK_PRELOAD_M = 0.035
@@ -228,71 +217,38 @@ local PAD_REST_R = (vector and vector.create) and vector.create(-0.92, 0.765, -0
 local jack_target_l = nil
 local jack_target_r = nil
 
-local function pad_grounded(pad, rest_bottom)
-    if not pad then return false end
-    if pad.bears then
-        local ok, res
-        if rest_bottom ~= nil then
-            ok, res = safe_call(pad.bears, pad, rest_bottom, 0.14, 0.15)
-            if not ok then
-                ok, res = safe_call(pad.bears, pad)
-            end
-        else
-            ok, res = safe_call(pad.bears, pad)
+local function lower_jack(ram, pad, rest, pos, target, ask)
+    local ok, force, grounded = safe_call(sample_pad, pad, rest)
+    local command = 0
+    if ok and force ~= nil and force <= PAD_FORCE_N and pos < JACK_MAX - 0.005 then
+        if target == nil and grounded then
+            target = math.min(JACK_MAX, pos + JACK_PRELOAD_M)
         end
-        if ok and res then
-            return true
+        if target == nil then
+            command = soft_brake(ask, JACK_MAX - pos, JACK_BRAKE_SPAN)
+        elseif pos < target - 0.002 then
+            command = soft_brake(ask * 0.5, target - pos, JACK_PRELOAD_M)
         end
     end
-    return pad_vertical_force(pad) > PAD_FORCE_N
+    ask_ram(ram, command)
+    return target
 end
 
-local function step_outriggers()
-    local ask = clamp(read_lever("crane_legs"), -1, 1)
-    local pos_bl = read_joint("outrigger_l")
-    local pos_br = read_joint("outrigger_r")
-    local pos_jl = read_joint("jack_l")
-    local pos_jr = read_joint("jack_r")
+local function step_outriggers(step_dt)
+    local ask = step_dt > 0 and clamp(read_lever("crane_legs"), -1, 1) or 0
+    local pos_bl = read_joint("outrigger_l", 0, BEAM_MAX, 0.002)
+    local pos_br = read_joint("outrigger_r", 0, BEAM_MAX, 0.002)
+    local pos_jl = read_joint("jack_l", 0, JACK_MAX, 0.002)
+    local pos_jr = read_joint("jack_r", 0, JACK_MAX, 0.002)
 
+    -- Never infer stowed jacks or extended beams from missing/out-of-travel samples.
+    if not (pos_bl and pos_br and pos_jl and pos_jr) then ask = 0 end
     if ask > 0.05 then
         ask_ram(ram_out_l, soft_brake(ask, BEAM_MAX - pos_bl, BEAM_BRAKE_SPAN))
         ask_ram(ram_out_r, soft_brake(ask, BEAM_MAX - pos_br, BEAM_BRAKE_SPAN))
         if pos_bl > BEAM_READY and pos_br > BEAM_READY then
-            local force_l = pad_vertical_force(body_jack_l)
-            if force_l > PAD_FORCE_N or pos_jl >= JACK_MAX - 0.005 then
-                ask_ram(ram_jack_l, 0)
-            else
-                if jack_target_l == nil and pad_grounded(body_jack_l, PAD_REST_L) then
-                    jack_target_l = math.min(JACK_MAX, pos_jl + JACK_PRELOAD_M)
-                end
-                if jack_target_l ~= nil then
-                    if pos_jl >= jack_target_l - 0.002 then
-                        ask_ram(ram_jack_l, 0)
-                    else
-                        ask_ram(ram_jack_l, soft_brake(ask * 0.5, jack_target_l - pos_jl, JACK_PRELOAD_M))
-                    end
-                else
-                    ask_ram(ram_jack_l, soft_brake(ask, JACK_MAX - pos_jl, JACK_BRAKE_SPAN))
-                end
-            end
-
-            local force_r = pad_vertical_force(body_jack_r)
-            if force_r > PAD_FORCE_N or pos_jr >= JACK_MAX - 0.005 then
-                ask_ram(ram_jack_r, 0)
-            else
-                if jack_target_r == nil and pad_grounded(body_jack_r, PAD_REST_R) then
-                    jack_target_r = math.min(JACK_MAX, pos_jr + JACK_PRELOAD_M)
-                end
-                if jack_target_r ~= nil then
-                    if pos_jr >= jack_target_r - 0.002 then
-                        ask_ram(ram_jack_r, 0)
-                    else
-                        ask_ram(ram_jack_r, soft_brake(ask * 0.5, jack_target_r - pos_jr, JACK_PRELOAD_M))
-                    end
-                else
-                    ask_ram(ram_jack_r, soft_brake(ask, JACK_MAX - pos_jr, JACK_BRAKE_SPAN))
-                end
-            end
+            jack_target_l = lower_jack(ram_jack_l, body_jack_l, PAD_REST_L, pos_jl, jack_target_l, ask)
+            jack_target_r = lower_jack(ram_jack_r, body_jack_r, PAD_REST_R, pos_jr, jack_target_r, ask)
         else
             ask_ram(ram_jack_l, 0)
             ask_ram(ram_jack_r, 0)
@@ -317,13 +273,19 @@ local function step_outriggers()
     end
 end
 
-local function ease_axis(key, target, step_dt)
+local function ease_axis(key, lever, position, scale, step_dt)
+    -- Ease the scaled target, not the output: Y cannot jump a running ram.
+    local target = clamp(read_lever(lever), -1, 1) * scale
+    if not position or target == 0 then
+        eased[key] = 0
+        return 0
+    end
     local cur = eased[key] or 0
     if step_dt <= 0 then
         return cur
     end
     local max_step = step_dt / CRANE_EASE_S
-    local diff = clamp(target, -1, 1) - cur
+    local diff = target - cur
     if diff > max_step then
         cur = cur + max_step
     elseif diff < -max_step then
@@ -345,36 +307,41 @@ local function step_crane(step_dt)
         safe_call(ram_hang_z.float, ram_hang_z)
     end
 
-    -- Rear-pointing boom (-Z): negate slew so Left (+1) swings boom toward +X (truck left in chase view).
-    local slew = -ease_axis("slew", read_lever("crane_slew"), step_dt)
-    local boom = ease_axis("boom", read_lever("crane_boom"), step_dt)
-    local tele = ease_axis("tele", read_lever("crane_tele"), step_dt)
-    -- crane_hoist slider axis is [0, -1, 0]: negate so raise (+1, I) retracts toward 0 and lower (-1, K) pays out toward 5.20.
-    local hoist = -ease_axis("hoist", read_lever("crane_hook"), step_dt)
+    -- A lost Y sample must never turn a precise movement into full demand.
+    local ok, fine = safe_call(machine.lever, "fine_work")
+    local scale = 0
+    if step_dt > 0 and ok and valid_sample(fine) and fine >= 0 and fine <= 1 then
+        scale = fine > 0.5 and 0.30 or 1.0
+    end
+    local pos_slew = read_joint("crane_slew", -175, 175, 0.25)
+    local pos_boom = read_joint("crane_boom", 0, 70, 0.25)
+    local pos_tele = read_joint("crane_tele", 0, 2.15, 0.005)
+    local pos_hoist = read_joint("crane_hoist", 0, 5.20, 0.005)
+    -- Rear-pointing boom: left swings toward +X; raising the hook retracts its downward slider.
+    local slew = -ease_axis("slew", "crane_slew", pos_slew, scale, step_dt)
+    local boom = ease_axis("boom", "crane_boom", pos_boom, scale, step_dt)
+    local tele = ease_axis("tele", "crane_tele", pos_tele, scale, step_dt)
+    local hoist = -ease_axis("hoist", "crane_hook", pos_hoist, scale, step_dt)
 
     -- Soft deceleration near both mechanical limits to prevent load swing.
-    local pos_slew = read_joint("crane_slew")
     if slew > 0 and pos_slew > 167.0 then
         slew = soft_brake(slew, 175.0 - pos_slew, 8.0)
     elseif slew < 0 and pos_slew < -167.0 then
         slew = soft_brake(slew, 175.0 + pos_slew, 8.0)
     end
 
-    local pos_boom = read_joint("crane_boom")
     if boom > 0 and pos_boom > 65.0 then
         boom = soft_brake(boom, 70.0 - pos_boom, 5.0)
     elseif boom < 0 and pos_boom < 5.0 then
         boom = soft_brake(boom, pos_boom, 5.0)
     end
 
-    local pos_tele = read_joint("crane_tele")
     if tele > 0 and pos_tele > 2.00 then
         tele = soft_brake(tele, 2.15 - pos_tele, 0.15)
     elseif tele < 0 and pos_tele < 0.15 then
         tele = soft_brake(tele, pos_tele, 0.15)
     end
 
-    local pos_hoist = read_joint("crane_hoist")
     if hoist > 0 and pos_hoist > 4.95 then
         hoist = soft_brake(hoist, 5.20 - pos_hoist, 0.25)
     elseif hoist < 0 and pos_hoist < 0.25 then
@@ -390,22 +357,20 @@ end
 local CRANE_HOOK_RECOVERY_INDEX = 5
 
 local function read_chain_pull_n()
-    if not machine or not machine.chain_pull then return 0 end
-    -- Query recovery point #5 ('crane hook') directly so bumper recovery eyes #1..#4 never fake crane overload.
+    if not machine or not machine.chain_pull then return nil end
+    -- No aggregate fallback: it would include bumper recovery eyes #1..#4.
     local ok, v = safe_call(machine.chain_pull, CRANE_HOOK_RECOVERY_INDEX)
-    if ok and (type == nil or type(v) == "number") then
-        return math.abs(finite(v, 0))
-    end
-    local ok_all, v_all = safe_call(machine.chain_pull)
-    if ok_all and (type == nil or type(v_all) == "number") then
-        return math.abs(finite(v_all, 0))
-    end
-    return 0
+    if ok and valid_sample(v) then return math.abs(v) end
+    return nil
 end
 
 local function step_telemetry(step_dt)
     elapsed_time = elapsed_time + step_dt
     local pull_n = read_chain_pull_n()
+    if pull_n == nil then
+        if read_pressed("crane_load") then safe_toast("Crane hook load: unavailable") end
+        return
+    end
     local kg = pull_n / GRAVITY
 
     if read_pressed("crane_load") then
@@ -424,8 +389,8 @@ function step(dt)
     if step_dt < 0 then step_dt = 0 end
     if step_dt > 0.25 then step_dt = 0.25 end
 
-    step_doors(step_dt)
-    step_outriggers()
+    if step_dt > 0 then step_doors(step_dt) end
+    step_outriggers(step_dt)
     step_crane(step_dt)
-    step_telemetry(step_dt)
+    if step_dt > 0 then step_telemetry(step_dt) end
 end

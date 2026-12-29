@@ -50,18 +50,28 @@ local function optional_ram(name)
     return nil
 end
 
-local function read_lever(name)
-    if not machine or not machine.lever then return 0 end
-    local ok, v = safe_call(machine.lever, name)
-    if ok then return finite(v, 0) end
-    return 0
+-- A missing sample is not a centered joint or an unloaded blade.
+local function sample(fn, ...)
+    local ok, v = safe_call(fn, ...)
+    if ok and v ~= nil then
+        local value = finite(v, math.huge)
+        if value ~= math.huge then return value end
+    end
+    return nil
 end
 
-local function read_joint(name)
-    if not machine or not machine.joint then return 0 end
-    local ok, v = safe_call(machine.joint, name)
-    if ok then return finite(v, 0) end
-    return 0
+local function read_joint(name, lo, hi)
+    local v = sample(machine and machine.joint, name)
+    -- Jolt can report slightly beyond the nominal stop. Permit a small
+    -- angular margin so a blade at either limit can still return to centre.
+    if v and v >= lo - 0.25 and v <= hi + 0.25 then return clamp(v, lo, hi) end
+    return nil
+end
+
+local function switch(name)
+    local v = sample(machine.lever, name)
+    if v and v >= 0 and v <= 1 then return v > 0.5 end
+    return nil
 end
 
 local function optional_grade(name)
@@ -70,13 +80,6 @@ local function optional_grade(name)
     if ok then return g end
     log_error("grade(" .. tostring(name) .. ")", g)
     return nil
-end
-
-local function read_cut_force()
-    if not machine or not machine.cut_force then return 0 end
-    local ok, v = safe_call(machine.cut_force)
-    if ok then return finite(v, 0) end
-    return 0
 end
 
 local function ask_ram(ram, value, rate_override)
@@ -88,54 +91,40 @@ local function ask_ram(ram, value, rate_override)
     end
 end
 
--- 1) Opening hood & doors via replicated [[value]] (read fresh each tick for co-op handoff).
-local DOOR_SPEED = 1.8
-local DOOR_PAIRS = {
-    { "hood_open", "hood_pos" },
-    { "door_l_open", "door_l_pos" },
-    { "door_r_open", "door_r_pos" },
-    { "door_rear_open", "door_rear_pos" }
+-- BEGIN shared access panels (source: doors_step.luau)
+local doors = {
+    { ctrl = "hood_open", val = optional_value("hood_pos") },
+    { ctrl = "door_l_open", val = optional_value("door_l_pos") },
+    { ctrl = "door_r_open", val = optional_value("door_r_pos") },
+    { ctrl = "door_rear_open", val = optional_value("door_rear_pos") }
 }
 
-local doors = {}
-for i = 1, #DOOR_PAIRS do
-    local val = optional_value(DOOR_PAIRS[i][2])
-    if val then
-        doors[#doors + 1] = {
-            ctrl = DOOR_PAIRS[i][1],
-            val = val
-        }
-    end
-end
-
 local function step_doors(step_dt)
-    local max_delta = DOOR_SPEED * step_dt
+    local max_delta = 1.8 * step_dt
+    local ok, close = safe_call(machine.pressed, "close_panels")
     for i = 1, #doors do
         local d = doors[i]
-        local pos = 0
-        if d.val.get then
-            local ok_g, cur = safe_call(d.val.get, d.val)
-            if ok_g then
-                pos = clamp(cur, 0, 1)
+        -- Let the normal toggle state drive the next tick too. Never release
+        -- float, brakes, hydraulic controls or anything outside this list.
+        if ok and close == true then safe_call(machine.release, d.ctrl) end
+        if d.val then
+            -- Co-op handoff: read the current replicated position every tick.
+            -- A missing sample is not a closed door. Skip only that panel.
+            local got, pos = safe_call(d.val.get, d.val)
+            local read, lever = safe_call(machine.lever, d.ctrl)
+            if got and type(pos) == "number" and pos >= 0 and pos <= 1
+                and read and type(lever) == "number" and math.abs(lever) < math.huge then
+                if lever > 0.5 then
+                    pos = math.min(1, pos + max_delta)
+                else
+                    pos = math.max(0, pos - max_delta)
+                end
+                safe_call(d.val.set, d.val, pos)
             end
         end
-
-        local target = 0
-        if read_lever(d.ctrl) > 0.5 then
-            target = 1
-        end
-
-        local diff = target - pos
-        if diff > max_delta then
-            pos = pos + max_delta
-        elseif diff < -max_delta then
-            pos = pos - max_delta
-        else
-            pos = target
-        end
-        d.val:set(clamp(pos, 0, 1))
     end
 end
+-- END shared access panels
 
 -- 2) 3-axis hydraulic snowplow / grading blade with native [[grade_hold]], float valve & auto-centering.
 local ram_lift = optional_ram("blade_lift_ram")
@@ -148,13 +137,11 @@ local HOLD_RELEASE = 0.10
 local FLOAT_LOWER_DEG = -12.0
 local eased = { lift = 0, angle = 0, tilt = 0 }
 
-local function ease_axis(key, target, step_dt)
-    local cur = eased[key] or 0
-    if step_dt <= 0 then
-        return cur
-    end
+local function ease_axis(key, input, step_dt, scale)
+    -- Clamp immediately even if Y is pressed at full travel.
+    local cur = clamp(eased[key], -scale, scale)
     local max_step = step_dt / PLOW_EASE_S
-    local diff = clamp(target, -1, 1) - cur
+    local diff = clamp(input, -1, 1) * scale - cur
     if diff > max_step then
         cur = cur + max_step
     elseif diff < -max_step then
@@ -162,7 +149,7 @@ local function ease_axis(key, target, step_dt)
     else
         cur = cur + diff
     end
-    cur = clamp(cur, -1, 1)
+    cur = clamp(cur, -scale, scale)
     eased[key] = cur
     return cur
 end
@@ -180,12 +167,31 @@ local function grade_num(method)
     return 0
 end
 
+local function steer_joint(ram, name, limit, target, band, span)
+    local pos = read_joint(name, -limit, limit)
+    local err = pos and (target - pos) or 0
+    -- span = nominal rate * 0.25 s, so even the longest tick cannot overshoot.
+    ask_ram(ram, math.abs(err) < band and 0 or err / span)
+end
+
 local function step_plow(step_dt)
-    local lift_in = read_lever("blade_lift")
-    local angle_in = read_lever("blade_angle")
-    local tilt_in = read_lever("blade_tilt")
-    local latched_float = read_lever("blade_float") > 0.5
-    local center_on = read_lever("blade_center") > 0.5
+    local lift_in = sample(machine and machine.lever, "blade_lift")
+    local angle_in = sample(machine and machine.lever, "blade_angle")
+    local tilt_in = sample(machine and machine.lever, "blade_tilt")
+    if step_dt <= 0 or not lift_in or not angle_in or not tilt_in then
+        eased.lift, eased.angle, eased.tilt = 0, 0, 0
+        ask_ram(ram_lift, 0)
+        ask_ram(ram_angle, 0)
+        ask_ram(ram_tilt, 0)
+        return
+    end
+    -- Missing switches are not released switches. A failed fine-control
+    -- read neutralises manual demand, but leaves Grade Hold in charge.
+    local fine = switch("fine_work")
+    local scale = fine == nil and 0 or (fine and 0.30 or 1)
+    local left, right = switch("blade_left"), switch("blade_right")
+    local latched_float = switch("blade_float")
+    local center_on = switch("blade_center")
 
     local manual_lift = lift_in > 0.05 or lift_in < -HOLD_RELEASE
     if latched_float and manual_lift then
@@ -197,19 +203,23 @@ local function step_plow(step_dt)
     local floating = latched_float and not manual_lift
 
     local grade_locked = grade_bool("locked")
-    if grade and grade.let_go then
-        if floating or math.abs(lift_in) > HOLD_RELEASE or (grade_locked and math.abs(tilt_in) > HOLD_RELEASE) then
-            safe_call(grade.let_go, grade)
-        end
+    -- Decide ownership from raw inputs, even if let_go is delayed or fails.
+    local release_grade = floating or manual_lift or (grade_locked and math.abs(tilt_in) > HOLD_RELEASE)
+    if release_grade and grade and grade.let_go then
+        safe_call(grade.let_go, grade)
     end
 
-    local grade_engaged = (not floating) and grade_bool("engaged")
+    local grade_engaged = not release_grade and grade_bool("engaged")
     local tilt_by_grade = false
 
     -- Lift axis: mutually exclusive float() vs grade_hold vs manual eased demand.
     if floating then
         eased.lift = 0
-        if read_cut_force() <= 0 and read_joint("blade_lift") > FLOAT_LOWER_DEG then
+        local force = sample(machine and machine.cut_force)
+        local lift = read_joint("blade_lift", -13, 16)
+        if not force or force < 0 or not lift then
+            ask_ram(ram_lift, 0)
+        elseif force == 0 and lift > FLOAT_LOWER_DEG then
             ask_ram(ram_lift, -0.75)
         elseif ram_lift and ram_lift.float then
             safe_call(ram_lift.float, ram_lift)
@@ -218,38 +228,38 @@ local function step_plow(step_dt)
         local err = grade_num("error")
         local g_cmd = clamp(10.0 * err, -1, 1)
         if math.abs(err) < 0.004 then g_cmd = 0 end
-        eased.lift = g_cmd
+        eased.lift = 0
         ask_ram(ram_lift, g_cmd, 1)
-        if grade_bool("locked") then
+        if grade_locked then
             local cerr = grade_num("cross_error")
             local t_cmd = clamp(10.0 * cerr, -1, 1)
             if math.abs(cerr) < 0.004 then t_cmd = 0 end
-            eased.tilt = t_cmd
+            eased.tilt = 0
             ask_ram(ram_tilt, t_cmd, 1)
             tilt_by_grade = true
         end
     else
-        ask_ram(ram_lift, ease_axis("lift", lift_in, step_dt))
+        ask_ram(ram_lift, ease_axis("lift", lift_in, step_dt, scale))
     end
 
-    -- Angle & tilt axes: square-blade auto-centering (U) yields to manual input or locked grade tilt.
-    if center_on and math.abs(angle_in) < 0.05 and (tilt_by_grade or math.abs(tilt_in) < 0.05) then
-        local ang = read_joint("blade_head.angle")
-        local ang_cmd = clamp(-ang / 6.0, -1, 1)
-        if math.abs(ang) < 0.3 then ang_cmd = 0 end
-        eased.angle = ang_cmd
-        ask_ram(ram_angle, ang_cmd)
-        if not tilt_by_grade then
-            local tlt = read_joint("blade_head.tilt")
-            local tlt_cmd = clamp(-tlt / 3.0, -1, 1)
-            if math.abs(tlt) < 0.2 then tlt_cmd = 0 end
-            eased.tilt = tlt_cmd
-            ask_ram(ram_tilt, tlt_cmd)
-        end
+    -- U retains square-blade priority; I/K alone own only yaw. Never feed
+    -- automatic demand into the manual ramp: release stops on the next tick.
+    local angle_idle = math.abs(angle_in) < 0.05
+    local square = center_on and angle_idle and (tilt_by_grade or math.abs(tilt_in) < 0.05)
+    local preset = center_on == false and angle_idle and left ~= nil and right ~= nil and left ~= right
+    if square or preset then
+        eased.angle = 0
+        local target = square and 0 or (left and 20 or -20)
+        steer_joint(ram_angle, "blade_head.angle", 24, target, 0.3, 6)
     else
-        ask_ram(ram_angle, ease_axis("angle", angle_in, step_dt))
-        if not tilt_by_grade then
-            ask_ram(ram_tilt, ease_axis("tilt", tilt_in, step_dt))
+        ask_ram(ram_angle, ease_axis("angle", angle_in, step_dt, scale))
+    end
+    if not tilt_by_grade then
+        if square then
+            eased.tilt = 0
+            steer_joint(ram_tilt, "blade_head.tilt", 8, 0, 0.2, 3)
+        else
+            ask_ram(ram_tilt, ease_axis("tilt", tilt_in, step_dt, scale))
         end
     end
 end

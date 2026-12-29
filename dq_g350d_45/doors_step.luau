@@ -1,91 +1,53 @@
--- Step controller for opening hood and doors via replicated [[value]] state.
--- Pure Lua 5.1-compatible Luau so offline lupa.lua51 tests execute it directly.
-
-local function finite(x, fallback)
-    if type ~= nil and type(x) ~= "number" then
-        return fallback or 0
-    end
-    if x ~= x or x == math.huge or x == -math.huge then
-        return fallback or 0
-    end
-    return x
-end
-
-local function clamp(x, lo, hi)
-    local v = finite(x, lo)
-    if v < lo then return lo end
-    if v > hi then return hi end
-    return v
-end
-
+-- Smooth, replicated access panels. The marked section is also embedded by
+-- tools/build.py in the standalone crane and plow controllers (no require).
 local function safe_call(fn, ...)
     if not fn then return false, nil end
-    if pcall then
-        return pcall(fn, ...)
-    end
+    if pcall then return pcall(fn, ...) end
     return true, fn(...)
 end
 
 local function optional_value(name)
-    if not machine or not machine.value then return nil end
-    local ok, v = safe_call(machine.value, name)
-    if ok then return v end
+    local ok, value = safe_call(machine.value, name)
+    if ok then return value end
     return nil
 end
 
-local DOOR_SPEED = 1.8
-
-local PAIRS = {
-    { "hood_open", "hood_pos" },
-    { "door_l_open", "door_l_pos" },
-    { "door_r_open", "door_r_pos" },
-    { "door_rear_open", "door_rear_pos" }
+-- BEGIN shared access panels (source: doors_step.luau)
+local doors = {
+    { ctrl = "hood_open", val = optional_value("hood_pos") },
+    { ctrl = "door_l_open", val = optional_value("door_l_pos") },
+    { ctrl = "door_r_open", val = optional_value("door_r_pos") },
+    { ctrl = "door_rear_open", val = optional_value("door_rear_pos") }
 }
 
-local doors = {}
-for i = 1, #PAIRS do
-    local val = optional_value(PAIRS[i][2])
-    if val then
-        doors[#doors + 1] = {
-            ctrl = PAIRS[i][1],
-            val = val
-        }
-    end
-end
-
-function step(dt)
-    local step_dt = finite(dt, 0)
-    if step_dt < 0 then step_dt = 0 end
-    if step_dt > 0.25 then step_dt = 0.25 end
-    local max_delta = DOOR_SPEED * step_dt
-
+local function step_doors(step_dt)
+    local max_delta = 1.8 * step_dt
+    local ok, close = safe_call(machine.pressed, "close_panels")
     for i = 1, #doors do
         local d = doors[i]
-        local pos = 0
-        if d.val.get then
-            local ok_g, cur = safe_call(d.val.get, d.val)
-            if ok_g then
-                pos = clamp(cur, 0, 1)
+        -- Let the normal toggle state drive the next tick too. Never release
+        -- float, brakes, hydraulic controls or anything outside this list.
+        if ok and close == true then safe_call(machine.release, d.ctrl) end
+        if d.val then
+            -- Co-op handoff: read the current replicated position every tick.
+            -- A missing sample is not a closed door. Skip only that panel.
+            local got, pos = safe_call(d.val.get, d.val)
+            local read, lever = safe_call(machine.lever, d.ctrl)
+            if got and type(pos) == "number" and pos >= 0 and pos <= 1
+                and read and type(lever) == "number" and math.abs(lever) < math.huge then
+                if lever > 0.5 then
+                    pos = math.min(1, pos + max_delta)
+                else
+                    pos = math.max(0, pos - max_delta)
+                end
+                safe_call(d.val.set, d.val, pos)
             end
         end
-
-        local target = 0
-        if machine.lever then
-            local ok_l, lv = safe_call(machine.lever, d.ctrl)
-            if ok_l and finite(lv, 0) > 0.5 then
-                target = 1
-            end
-        end
-
-        local diff = target - pos
-        if diff > max_delta then
-            pos = pos + max_delta
-        elseif diff < -max_delta then
-            pos = pos - max_delta
-        else
-            pos = target
-        end
-        pos = clamp(pos, 0, 1)
-        d.val:set(pos)
     end
+end
+-- END shared access panels
+
+function step(dt)
+    if type(dt) ~= "number" or not (dt > 0 and dt < math.huge) then return end
+    step_doors(math.min(0.25, dt))
 end
